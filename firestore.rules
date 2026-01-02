@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Fonction helper pour vérifier l'authentification
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    // Fonction helper pour vérifier que l'utilisateur appartient au bon store
+    function hasStoreAccess(storeId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId == storeId;
+    }
+
+    // Règles pour la collection users
+    match /users/{userId} {
+      // Seuls les utilisateurs authentifiés peuvent lire leur propre profil
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+
+      // Interdiction de créer/modifier des profils utilisateur côté client
+      // Cela doit être fait par des fonctions Cloud ou admin
+      allow create, update, delete: if false;
+    }
+
+    // Règles pour la collection products
+    match /products/{productId} {
+      // Lecture : seulement si l'utilisateur appartient au store du produit
+      allow read: if hasStoreAccess(resource.data.storeId);
+
+      // Création : seulement si l'utilisateur appartient au store spécifié
+      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+                       request.resource.data.keys().hasAll(['name', 'category', 'price', 'quantity', 'storeId']) &&
+                       request.resource.data.name is string &&
+                       request.resource.data.name.size() > 0 &&
+                       request.resource.data.category is string &&
+                       request.resource.data.price is number &&
+                       request.resource.data.price >= 0 &&
+                       request.resource.data.quantity is number &&
+                       request.resource.data.quantity >= 0;
+
+      // Modification : seulement si l'utilisateur appartient au store du produit
+      allow update: if hasStoreAccess(resource.data.storeId) &&
+                       hasStoreAccess(request.resource.data.storeId) &&
+                       // Interdire la modification du storeId
+                       request.resource.data.storeId == resource.data.storeId;
+
+      // Suppression : seulement pour les rôles admin (patronne)
+      allow delete: if hasStoreAccess(resource.data.storeId) &&
+                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'patronne';
+    }
+
+    // Règles pour la collection sales
+    match /sales/{saleId} {
+      // Lecture : seulement si l'utilisateur appartient au store de la vente
+      allow read: if hasStoreAccess(resource.data.storeId);
+
+      // Création : seulement si l'utilisateur appartient au store spécifié
+      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+                       request.resource.data.keys().hasAll(['storeId', 'totalAmount', 'itemCount']) &&
+                       request.resource.data.totalAmount is number &&
+                       request.resource.data.itemCount is number;
+
+      // Pas de modification/suppression de ventes (immuable)
+      allow update, delete: if false;
+    }
+
+    // Règles pour la collection sale_items
+    match /sale_items/{itemId} {
+      // Lecture : seulement si l'utilisateur appartient au store du produit
+      allow read: if hasStoreAccess(resource.data.storeId);
+
+      // Création uniquement via batch/transaction avec la vente
+      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+                       request.resource.data.keys().hasAll(['saleId', 'productId', 'quantity', 'price', 'storeId']);
+
+      // Pas de modification/suppression
+      allow update, delete: if false;
+    }
+
+    // Règles pour la collection stock_movements
+    match /stock_movements/{movementId} {
+      // Lecture : seulement si l'utilisateur appartient au store
+      allow read: if hasStoreAccess(resource.data.storeId);
+
+      // Création uniquement via batch/transaction
+      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+                       request.resource.data.keys().hasAll(['productId', 'type', 'quantity', 'storeId']);
+
+      // Pas de modification/suppression
+      allow update, delete: if false;
+    }
+
+    // Règles pour la collection pending_sales (Hive sync)
+    match /pending_sales/{saleId} {
+      // Lecture : seulement si l'utilisateur appartient au store
+      allow read: if hasStoreAccess(resource.data.storeId);
+
+      // Création/modification temporaire pour la sync
+      allow create, update: if hasStoreAccess(request.resource.data.storeId);
+
+      // Suppression après sync
+      allow delete: if hasStoreAccess(resource.data.storeId);
+    }
+  }
+}

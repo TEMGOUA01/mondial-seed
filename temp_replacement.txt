@@ -1,0 +1,10 @@
+﻿Container(
+  padding: const EdgeInsets.all(16),
+  child: const Center(
+    child: Text(
+      'Ã‰cran Compte\n(Disponible via le menu)',
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 16, color: Colors.grey),
+    ),
+  ),
+),

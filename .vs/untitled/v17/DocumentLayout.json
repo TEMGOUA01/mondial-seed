@@ -1,0 +1,874 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\FlutterProget\\StudioProjects\\untitled\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\main.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\main.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\hive\\hive_adapters.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\core\\hive\\hive_adapters.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\models\\stock_movement_adapter.dart||{8B382828-6202-11D1-8870-0000F87579D2}|",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\models\\stock_movement_adapter.dart||{8B382828-6202-11D1-8870-0000F87579D2}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\models\\stock_movement.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\models\\stock_movement.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\services\\stock_movement_engine.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\services\\stock_movement_engine.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\stock_adjustment_bottom_sheet.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\widgets\\stock_adjustment_bottom_sheet.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\edit_product_bottom_sheet.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\widgets\\edit_product_bottom_sheet.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\services\\product_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\services\\product_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\stock_history_bottom_sheet.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\widgets\\stock_history_bottom_sheet.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\app.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\app.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\storage\\hive_repository.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\core\\storage\\hive_repository.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\storage\\hive_repositories.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\core\\storage\\hive_repositories.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\screens\\formations_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\screens\\formations_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\sale_item.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\models\\sale_item.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\sale.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\models\\sale.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\pending_sale.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\models\\pending_sale.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\daily_sales.g.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\models\\daily_sales.g.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\daily_sales.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\models\\daily_sales.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\cart_item.g.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\models\\cart_item.g.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\cart_item.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\models\\cart_item.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\reports\\reports_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\reports\\reports_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\reports\\services\\reports_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\reports\\services\\reports_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\order_detail_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\orders\\order_detail_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\orders_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\orders\\orders_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\services\\order_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\orders\\services\\order_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\models\\order_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\orders\\models\\order_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\models\\order_hive_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\orders\\models\\order_hive_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\screens\\invoice_detail_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\invoices\\screens\\invoice_detail_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\screens\\invoices_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\invoices\\screens\\invoices_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\invoices\\models\\invoice_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_hive_model.g.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\invoices\\models\\invoice_hive_model.g.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_hive_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\invoices\\models\\invoice_hive_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\deliveries_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\deliveries\\deliveries_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\services\\delivery_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\deliveries\\services\\delivery_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\models\\delivery_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\deliveries\\models\\delivery_model.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\services\\debug_hive_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\debug\\services\\debug_hive_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\services\\debug_access_helper.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\debug\\services\\debug_access_helper.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\screens\\debug_hive_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\debug\\screens\\debug_hive_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\mobile_dashboard.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\dashboard\\mobile_dashboard.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\desktop_dashboard.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\dashboard\\desktop_dashboard.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\widgets\\offline_status_widget.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\dashboard\\widgets\\offline_status_widget.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\repositories\\dashboard_local_repository.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\dashboard\\repositories\\dashboard_local_repository.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\inventory_screen.dart.backup||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\inventory_screen.dart.backup||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\inventory_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\inventory_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\add_product_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\inventory\\add_product_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\hybrid_sale_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\services\\hybrid_sale_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\local_sale_repository.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\services\\local_sale_repository.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\sync_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\services\\sync_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\pos_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\pos_screen.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\pos_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:lib\\features\\sales\\services\\pos_service.dart||{8B382828-6202-11D1-8870-0000F87579D2}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 50,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "stock_movement_adapter.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\models\\stock_movement_adapter.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\models\\stock_movement_adapter.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\models\\stock_movement_adapter.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\models\\stock_movement_adapter.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAD8AAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T08:59:29.318Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "stock_movement.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\models\\stock_movement.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\models\\stock_movement.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\models\\stock_movement.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\models\\stock_movement.dart",
+              "ViewState": "AgIAAFMAAAAAAAAAAAArwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T08:51:46.015Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 10,
+              "Title": "hive_repository.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\storage\\hive_repository.dart",
+              "RelativeDocumentMoniker": "lib\\core\\storage\\hive_repository.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\storage\\hive_repository.dart",
+              "RelativeToolTip": "lib\\core\\storage\\hive_repository.dart",
+              "ViewState": "AgIAAGAAAAAAAAAAAAArwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:52:35.96Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
+              "Title": "hive_repositories.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\storage\\hive_repositories.dart",
+              "RelativeDocumentMoniker": "lib\\core\\storage\\hive_repositories.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\storage\\hive_repositories.dart",
+              "RelativeToolTip": "lib\\core\\storage\\hive_repositories.dart",
+              "ViewState": "AgIAAEYAAAAAAAAAAAAEwFcAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:43:14.106Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 12,
+              "Title": "formations_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\screens\\formations_screen.dart",
+              "RelativeDocumentMoniker": "lib\\screens\\formations_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\screens\\formations_screen.dart",
+              "RelativeToolTip": "lib\\screens\\formations_screen.dart",
+              "ViewState": "AgIAAHwAAAAAAAAAAAAAAJIAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:42.378Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 13,
+              "Title": "sale_item.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\sale_item.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\models\\sale_item.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\sale_item.dart",
+              "RelativeToolTip": "lib\\features\\sales\\models\\sale_item.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:08.071Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 14,
+              "Title": "sale.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\sale.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\models\\sale.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\sale.dart",
+              "RelativeToolTip": "lib\\features\\sales\\models\\sale.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:04.932Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 15,
+              "Title": "pending_sale.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\pending_sale.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\models\\pending_sale.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\pending_sale.dart",
+              "RelativeToolTip": "lib\\features\\sales\\models\\pending_sale.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:04.234Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 16,
+              "Title": "daily_sales.g.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\daily_sales.g.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\models\\daily_sales.g.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\daily_sales.g.dart",
+              "RelativeToolTip": "lib\\features\\sales\\models\\daily_sales.g.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:03.591Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 17,
+              "Title": "daily_sales.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\daily_sales.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\models\\daily_sales.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\daily_sales.dart",
+              "RelativeToolTip": "lib\\features\\sales\\models\\daily_sales.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:02.901Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 18,
+              "Title": "cart_item.g.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\cart_item.g.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\models\\cart_item.g.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\cart_item.g.dart",
+              "RelativeToolTip": "lib\\features\\sales\\models\\cart_item.g.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:02.212Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 19,
+              "Title": "cart_item.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\cart_item.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\models\\cart_item.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\models\\cart_item.dart",
+              "RelativeToolTip": "lib\\features\\sales\\models\\cart_item.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:30:01.522Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 20,
+              "Title": "reports_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\reports\\reports_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\reports\\reports_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\reports\\reports_screen.dart",
+              "RelativeToolTip": "lib\\features\\reports\\reports_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:56.628Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 21,
+              "Title": "reports_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\reports\\services\\reports_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\reports\\services\\reports_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\reports\\services\\reports_service.dart",
+              "RelativeToolTip": "lib\\features\\reports\\services\\reports_service.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:55.927Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 22,
+              "Title": "order_detail_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\order_detail_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\orders\\order_detail_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\order_detail_screen.dart",
+              "RelativeToolTip": "lib\\features\\orders\\order_detail_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:50.917Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 23,
+              "Title": "orders_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\orders_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\orders\\orders_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\orders_screen.dart",
+              "RelativeToolTip": "lib\\features\\orders\\orders_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:50.274Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 24,
+              "Title": "order_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\services\\order_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\orders\\services\\order_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\services\\order_service.dart",
+              "RelativeToolTip": "lib\\features\\orders\\services\\order_service.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:49.575Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 25,
+              "Title": "order_model.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\models\\order_model.dart",
+              "RelativeDocumentMoniker": "lib\\features\\orders\\models\\order_model.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\models\\order_model.dart",
+              "RelativeToolTip": "lib\\features\\orders\\models\\order_model.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:46.653Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 26,
+              "Title": "order_hive_model.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\models\\order_hive_model.dart",
+              "RelativeDocumentMoniker": "lib\\features\\orders\\models\\order_hive_model.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\orders\\models\\order_hive_model.dart",
+              "RelativeToolTip": "lib\\features\\orders\\models\\order_hive_model.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:45.936Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 27,
+              "Title": "invoice_detail_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\screens\\invoice_detail_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\invoices\\screens\\invoice_detail_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\screens\\invoice_detail_screen.dart",
+              "RelativeToolTip": "lib\\features\\invoices\\screens\\invoice_detail_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:41.428Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 28,
+              "Title": "invoices_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\screens\\invoices_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\invoices\\screens\\invoices_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\screens\\invoices_screen.dart",
+              "RelativeToolTip": "lib\\features\\invoices\\screens\\invoices_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:40.741Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 29,
+              "Title": "invoice_model.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_model.dart",
+              "RelativeDocumentMoniker": "lib\\features\\invoices\\models\\invoice_model.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_model.dart",
+              "RelativeToolTip": "lib\\features\\invoices\\models\\invoice_model.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:37.323Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 30,
+              "Title": "invoice_hive_model.g.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_hive_model.g.dart",
+              "RelativeDocumentMoniker": "lib\\features\\invoices\\models\\invoice_hive_model.g.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_hive_model.g.dart",
+              "RelativeToolTip": "lib\\features\\invoices\\models\\invoice_hive_model.g.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:36.481Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 31,
+              "Title": "invoice_hive_model.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_hive_model.dart",
+              "RelativeDocumentMoniker": "lib\\features\\invoices\\models\\invoice_hive_model.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\invoices\\models\\invoice_hive_model.dart",
+              "RelativeToolTip": "lib\\features\\invoices\\models\\invoice_hive_model.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:35.834Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 32,
+              "Title": "deliveries_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\deliveries_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\deliveries\\deliveries_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\deliveries_screen.dart",
+              "RelativeToolTip": "lib\\features\\deliveries\\deliveries_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:18.75Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 33,
+              "Title": "delivery_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\services\\delivery_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\deliveries\\services\\delivery_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\services\\delivery_service.dart",
+              "RelativeToolTip": "lib\\features\\deliveries\\services\\delivery_service.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:17.855Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 34,
+              "Title": "delivery_model.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\models\\delivery_model.dart",
+              "RelativeDocumentMoniker": "lib\\features\\deliveries\\models\\delivery_model.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\deliveries\\models\\delivery_model.dart",
+              "RelativeToolTip": "lib\\features\\deliveries\\models\\delivery_model.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:15.452Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 36,
+              "Title": "debug_access_helper.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\services\\debug_access_helper.dart",
+              "RelativeDocumentMoniker": "lib\\features\\debug\\services\\debug_access_helper.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\services\\debug_access_helper.dart",
+              "RelativeToolTip": "lib\\features\\debug\\services\\debug_access_helper.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:07.38Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 37,
+              "Title": "debug_hive_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\screens\\debug_hive_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\debug\\screens\\debug_hive_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\screens\\debug_hive_screen.dart",
+              "RelativeToolTip": "lib\\features\\debug\\screens\\debug_hive_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:04.392Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 38,
+              "Title": "mobile_dashboard.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\mobile_dashboard.dart",
+              "RelativeDocumentMoniker": "lib\\features\\dashboard\\mobile_dashboard.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\mobile_dashboard.dart",
+              "RelativeToolTip": "lib\\features\\dashboard\\mobile_dashboard.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:00.871Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 39,
+              "Title": "desktop_dashboard.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\desktop_dashboard.dart",
+              "RelativeDocumentMoniker": "lib\\features\\dashboard\\desktop_dashboard.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\desktop_dashboard.dart",
+              "RelativeToolTip": "lib\\features\\dashboard\\desktop_dashboard.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:29:00.024Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 40,
+              "Title": "offline_status_widget.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\widgets\\offline_status_widget.dart",
+              "RelativeDocumentMoniker": "lib\\features\\dashboard\\widgets\\offline_status_widget.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\widgets\\offline_status_widget.dart",
+              "RelativeToolTip": "lib\\features\\dashboard\\widgets\\offline_status_widget.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:59.163Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 41,
+              "Title": "dashboard_local_repository.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\repositories\\dashboard_local_repository.dart",
+              "RelativeDocumentMoniker": "lib\\features\\dashboard\\repositories\\dashboard_local_repository.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\dashboard\\repositories\\dashboard_local_repository.dart",
+              "RelativeToolTip": "lib\\features\\dashboard\\repositories\\dashboard_local_repository.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:57.356Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 42,
+              "Title": "inventory_screen.dart.backup",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\inventory_screen.dart.backup",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\inventory_screen.dart.backup",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\inventory_screen.dart.backup",
+              "RelativeToolTip": "lib\\features\\inventory\\inventory_screen.dart.backup",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:43.345Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 43,
+              "Title": "inventory_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\inventory_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\inventory_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\inventory_screen.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\inventory_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:42.618Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 44,
+              "Title": "add_product_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\add_product_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\add_product_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\add_product_screen.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\add_product_screen.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:41.808Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "stock_history_bottom_sheet.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\stock_history_bottom_sheet.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\widgets\\stock_history_bottom_sheet.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\stock_history_bottom_sheet.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\widgets\\stock_history_bottom_sheet.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:40.676Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "edit_product_bottom_sheet.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\edit_product_bottom_sheet.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\widgets\\edit_product_bottom_sheet.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\edit_product_bottom_sheet.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\widgets\\edit_product_bottom_sheet.dart",
+              "ViewState": "AgIAABwAAAAAAAAAAAArwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:39.948Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "stock_adjustment_bottom_sheet.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\stock_adjustment_bottom_sheet.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\widgets\\stock_adjustment_bottom_sheet.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\widgets\\stock_adjustment_bottom_sheet.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\widgets\\stock_adjustment_bottom_sheet.dart",
+              "ViewState": "AgIAAHgAAAAAAAAAAAArwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:38.848Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "stock_movement_engine.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\services\\stock_movement_engine.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\services\\stock_movement_engine.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\services\\stock_movement_engine.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\services\\stock_movement_engine.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAoAAAAiAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:24.305Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 35,
+              "Title": "debug_hive_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\services\\debug_hive_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\debug\\services\\debug_hive_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\debug\\services\\debug_hive_service.dart",
+              "RelativeToolTip": "lib\\features\\debug\\services\\debug_hive_service.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:28:11.194Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 45,
+              "Title": "hybrid_sale_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\hybrid_sale_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\services\\hybrid_sale_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\hybrid_sale_service.dart",
+              "RelativeToolTip": "lib\\features\\sales\\services\\hybrid_sale_service.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:27:46.753Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 46,
+              "Title": "local_sale_repository.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\local_sale_repository.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\services\\local_sale_repository.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\local_sale_repository.dart",
+              "RelativeToolTip": "lib\\features\\sales\\services\\local_sale_repository.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:27:45.72Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 47,
+              "Title": "sync_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\sync_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\services\\sync_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\sync_service.dart",
+              "RelativeToolTip": "lib\\features\\sales\\services\\sync_service.dart",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:27:41.933Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "product_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\services\\product_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\inventory\\services\\product_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\inventory\\services\\product_service.dart",
+              "RelativeToolTip": "lib\\features\\inventory\\services\\product_service.dart",
+              "ViewState": "AgIAAEQDAAAAAAAAAAAMwIcCAAAXAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T01:14:54.452Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 48,
+              "Title": "pos_screen.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\pos_screen.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\pos_screen.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\pos_screen.dart",
+              "RelativeToolTip": "lib\\features\\sales\\pos_screen.dart",
+              "ViewState": "AgIAABACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-30T00:15:45.109Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 49,
+              "Title": "pos_service.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\pos_service.dart",
+              "RelativeDocumentMoniker": "lib\\features\\sales\\services\\pos_service.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\features\\sales\\services\\pos_service.dart",
+              "RelativeToolTip": "lib\\features\\sales\\services\\pos_service.dart",
+              "ViewState": "AgIAABMAAAAAAAAAAADwvywAAAAMAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-29T23:52:16.534Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "app.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\app.dart",
+              "RelativeDocumentMoniker": "lib\\app.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\app.dart",
+              "RelativeToolTip": "lib\\app.dart",
+              "ViewState": "AgIAAC8AAAAAAAAAAAArwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-29T23:31:23.562Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{56df62a4-05a3-4e5b-aa1a-99371ccfb997}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "hive_adapters.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\hive\\hive_adapters.dart",
+              "RelativeDocumentMoniker": "lib\\core\\hive\\hive_adapters.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\core\\hive\\hive_adapters.dart",
+              "RelativeToolTip": "lib\\core\\hive\\hive_adapters.dart",
+              "ViewState": "AgIAABwAAAAAAAAAAADwvwAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-29T22:42:21.391Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "main.dart",
+              "DocumentMoniker": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\main.dart",
+              "RelativeDocumentMoniker": "lib\\main.dart",
+              "ToolTip": "C:\\FlutterProget\\StudioProjects\\untitled\\lib\\main.dart",
+              "RelativeToolTip": "lib\\main.dart",
+              "ViewState": "AgIAADEAAAAAAAAAAAAcwEsAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-12-29T19:14:55.266Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
