@@ -26,7 +26,25 @@ class _PosScreenState extends State<PosScreen> {
   @override
   void initState() {
     super.initState();
-    // L'initialisation du PosService se fait dans build() pour éviter les erreurs de contexte
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // Initialiser le PosService avec les dépendances une seule fois
+    if (!_isInitialized) {
+      final posService = Provider.of<PosService>(context, listen: false);
+      posService.setDependencies(
+        Provider.of<ConnectivityService>(context, listen: false),
+        Provider.of<SessionService>(context, listen: false),
+        Provider.of<OrderService>(context, listen: false),
+        Provider.of<InvoiceService>(context, listen: false),
+        Provider.of<StockMovementEngine>(context, listen: false),
+        Provider.of<ProductService>(context, listen: false),
+      );
+      _isInitialized = true;
+    }
   }
 
   @override
@@ -67,20 +85,6 @@ class _PosScreenState extends State<PosScreen> {
           ),
         ),
       );
-    }
-
-    // Initialiser le PosService une seule fois
-    if (!_isInitialized) {
-      final posService = context.read<PosService>();
-      posService.setDependencies(
-        context.read<ConnectivityService>(),
-        context.read<SessionService>(),
-        context.read<OrderService>(),
-        context.read<InvoiceService>(),
-        context.read<StockMovementEngine>(),
-        context.read<ProductService>(),
-      );
-      _isInitialized = true;
     }
 
     return Scaffold(
@@ -496,7 +500,14 @@ class _PosScreenState extends State<PosScreen> {
                       }
                     } catch (e) {
                       if (mounted) {
-                        Navigator.of(context).pop();
+                        // Utiliser une approche plus sûre pour éviter le crash Navigator
+                        try {
+                          Navigator.of(context).pop();
+                        } catch (navError) {
+                          debugPrint(
+                            '⚠️ Erreur lors de la fermeture de la boîte de dialogue: $navError',
+                          );
+                        }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Erreur lors de l\'encaissement: $e'),

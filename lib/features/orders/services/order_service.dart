@@ -257,6 +257,49 @@ class OrderService {
   }
 
   /// Synchronise les commandes en attente avec Firestore
+  /// Synchronise TOUTES les commandes depuis Firestore vers Hive
+  /// Contrairement à syncPendingOrders(), cette méthode récupère toutes les commandes
+  Future<void> syncAllOrdersFromFirestore() async {
+    // Vérifier la connexion Internet
+    if (!_connectivityService.isOnline) {
+      debugPrint('🚫 Pas de connexion internet - synchronisation annulée');
+      return;
+    }
+
+    try {
+      debugPrint('🔄 Début synchronisation complète des commandes depuis Firestore');
+
+      // Récupérer TOUTES les commandes depuis Firestore pour ce store
+      final ordersSnapshot = await _firestore
+          .collection('orders')
+          .where('storeId', isEqualTo: _sessionService.currentUserStoreId)
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      final firestoreOrders = ordersSnapshot.docs;
+      debugPrint('📦 ${firestoreOrders.length} commandes trouvées dans Firestore');
+
+      // Convertir et sauvegarder dans Hive
+      for (final doc in firestoreOrders) {
+        try {
+          final orderModel = OrderModel.fromFirestore(doc);
+          final hiveOrder = OrderHiveModel.fromOrderModel(doc.id, orderModel);
+
+          await _ordersRepository.put(hiveOrder.localId, hiveOrder);
+          debugPrint('✅ Commande synchronisée: ${hiveOrder.orderId}');
+        } catch (e) {
+          debugPrint('❌ Erreur conversion commande ${doc.id}: $e');
+        }
+      }
+
+      debugPrint('✅ Synchronisation complète des commandes terminée');
+
+    } catch (e) {
+      debugPrint('❌ Erreur synchronisation complète des commandes: $e');
+      rethrow;
+    }
+  }
+
   /// Utilise un batch Firestore pour optimiser les performances
   /// Vérifie la connexion et gère les erreurs de manière robuste
   Future<void> syncPendingOrders() async {

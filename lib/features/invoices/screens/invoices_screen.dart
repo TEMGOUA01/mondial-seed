@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../sales/services/pos_service.dart';
+import '../../../core/services/session_service.dart';
 import '../services/invoice_service.dart';
 import '../models/invoice_model.dart';
 import 'invoice_detail_screen.dart';
@@ -13,13 +14,40 @@ class InvoicesScreen extends StatefulWidget {
   State<InvoicesScreen> createState() => _InvoicesScreenState();
 }
 
-class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStateMixin {
+class _InvoicesScreenState extends State<InvoicesScreen>
+    with TickerProviderStateMixin {
   late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+
+    // 🔄 SYNCHRONISATION AUTOMATIQUE AU DÉMARRAGE
+    // Synchroniser automatiquement les factures au démarrage de l'écran
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoSyncInvoices();
+    });
+  }
+
+  Future<void> _autoSyncInvoices() async {
+    final invoiceService = context.read<InvoiceService>();
+    final sessionService = context.read<SessionService>();
+    final storeId = sessionService.currentUserStoreId;
+
+    if (storeId != null && storeId.isNotEmpty) {
+      debugPrint(
+        '🔄 InvoicesScreen: Synchronisation automatique au démarrage pour store: $storeId',
+      );
+      try {
+        // Synchroniser les factures depuis Firestore vers Hive
+        await invoiceService.syncPendingInvoices();
+        debugPrint('✅ InvoicesScreen: Synchronisation automatique terminée');
+      } catch (e) {
+        debugPrint('⚠️ InvoicesScreen: Erreur synchronisation automatique: $e');
+        // Ne pas afficher d'erreur à l'utilisateur, continuer avec les données locales
+      }
+    }
   }
 
   @override
@@ -106,11 +134,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.error_outline,
-            size: 64,
-            color: Colors.red[300],
-          ),
+          Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
           const SizedBox(height: 16),
           Text(
             'Erreur de chargement',
@@ -123,10 +147,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
           const SizedBox(height: 8),
           Text(
             error,
-            style: TextStyle(
-              color: Colors.grey[500],
-              fontSize: 14,
-            ),
+            style: TextStyle(color: Colors.grey[500], fontSize: 14),
             textAlign: TextAlign.center,
           ),
         ],
@@ -143,10 +164,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
           SizedBox(height: 16),
           Text(
             'Chargement des factures...',
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 16,
-            ),
+            style: TextStyle(color: Colors.grey, fontSize: 16),
           ),
         ],
       ),
@@ -158,11 +176,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.hourglass_empty,
-            size: 64,
-            color: Colors.orange[300],
-          ),
+          Icon(Icons.hourglass_empty, size: 64, color: Colors.orange[300]),
           const SizedBox(height: 16),
           Text(
             'Aucune facture en attente',
@@ -175,10 +189,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
           const SizedBox(height: 8),
           Text(
             'Les factures en attente s\'affichent ici',
-            style: TextStyle(
-              color: Colors.grey[500],
-              fontSize: 14,
-            ),
+            style: TextStyle(color: Colors.grey[500], fontSize: 14),
             textAlign: TextAlign.center,
           ),
         ],
@@ -186,7 +197,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
     );
   }
 
-  Widget _buildPendingInvoicesList(BuildContext context, List<InvoiceModel> invoices) {
+  Widget _buildPendingInvoicesList(
+    BuildContext context,
+    List<InvoiceModel> invoices,
+  ) {
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: invoices.length,
@@ -201,10 +215,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                 color: Colors.orange.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(
-                Icons.hourglass_bottom,
-                color: Colors.orange,
-              ),
+              child: const Icon(Icons.hourglass_bottom, color: Colors.orange),
             ),
             title: Text(
               'Facture ${invoice.id.substring(0, 8)}...',
@@ -222,10 +233,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                 ),
                 Text(
                   'Créée le ${DateFormat('dd/MM/yyyy HH:mm').format(invoice.createdAt)}',
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
                 ),
               ],
             ),
@@ -236,7 +244,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
               ),
             ),
             onTap: () => _showInvoiceActions(context, invoice),
@@ -246,7 +257,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
     );
   }
 
-  Future<void> _resumePendingInvoice(BuildContext context, InvoiceModel invoice) async {
+  Future<void> _resumePendingInvoice(
+    BuildContext context,
+    InvoiceModel invoice,
+  ) async {
     // Afficher un dialogue pour choisir la méthode de paiement
     final paymentMethods = ['Cash', 'Carte Bancaire', 'Mobile Money'];
     String selectedPaymentMethod = paymentMethods[0];
@@ -259,7 +273,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Montant: ${NumberFormat.currency(locale: 'fr_FR', symbol: 'CFA').format(invoice.totalAmount)}'),
+              Text(
+                'Montant: ${NumberFormat.currency(locale: 'fr_FR', symbol: 'CFA').format(invoice.totalAmount)}',
+              ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 value: selectedPaymentMethod,
@@ -268,10 +284,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                   border: OutlineInputBorder(),
                 ),
                 items: paymentMethods.map((method) {
-                  return DropdownMenuItem(
-                    value: method,
-                    child: Text(method),
-                  );
+                  return DropdownMenuItem(value: method, child: Text(method));
                 }).toList(),
                 onChanged: (value) {
                   if (value != null) {
@@ -288,9 +301,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(selectedPaymentMethod),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-              ),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
               child: const Text('Confirmer'),
             ),
           ],
@@ -300,12 +311,16 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
 
     if (result != null && mounted) {
       try {
-        // Utiliser PosService pour reprendre la facture
-        final posService = Provider.of<PosService>(context, listen: false);
-        final success = await posService.resumePendingInvoice(
+        // Utiliser InvoiceService pour reprendre la facture
+        final invoiceService = Provider.of<InvoiceService>(
+          context,
+          listen: false,
+        );
+        await invoiceService.resumePendingInvoice(
           invoiceId: invoice.id,
           paymentMethod: result,
         );
+        final success = true;
 
         if (success && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -344,7 +359,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                   Navigator.of(context).pop();
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (context) => InvoiceDetailScreen(invoiceId: invoice.id),
+                      builder: (context) =>
+                          InvoiceDetailScreen(invoiceId: invoice.id),
                     ),
                   );
                 },
@@ -364,7 +380,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                   onTap: () async {
                     Navigator.of(context).pop();
                     try {
-                      final invoiceService = Provider.of<InvoiceService>(context, listen: false);
+                      final invoiceService = Provider.of<InvoiceService>(
+                        context,
+                        listen: false,
+                      );
                       await invoiceService.cancelPendingInvoice(invoice.id);
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -399,11 +418,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 64,
-            color: Colors.grey[300],
-          ),
+          Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey[300]),
           const SizedBox(height: 16),
           Text(
             'Aucune facture trouvée',
@@ -416,10 +431,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
           const SizedBox(height: 8),
           Text(
             'Les factures apparaîtront ici après les ventes',
-            style: TextStyle(
-              color: Colors.grey[500],
-              fontSize: 14,
-            ),
+            style: TextStyle(color: Colors.grey[500], fontSize: 14),
             textAlign: TextAlign.center,
           ),
         ],
@@ -454,9 +466,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
@@ -498,12 +508,19 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: invoice.isPaid ? Colors.green[50] : Colors.orange[50],
+                      color: invoice.isPaid
+                          ? Colors.green[50]
+                          : Colors.orange[50],
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: invoice.isPaid ? Colors.green[200]! : Colors.orange[200]!,
+                        color: invoice.isPaid
+                            ? Colors.green[200]!
+                            : Colors.orange[200]!,
                         width: 1,
                       ),
                     ),
@@ -513,13 +530,17 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                         Icon(
                           invoice.isPaid ? Icons.check_circle : Icons.pending,
                           size: 16,
-                          color: invoice.isPaid ? Colors.green[700] : Colors.orange[700],
+                          color: invoice.isPaid
+                              ? Colors.green[700]
+                              : Colors.orange[700],
                         ),
                         const SizedBox(width: 6),
                         Text(
                           invoice.isPaid ? 'Payée' : 'Impayée',
                           style: TextStyle(
-                            color: invoice.isPaid ? Colors.green[700] : Colors.orange[700],
+                            color: invoice.isPaid
+                                ? Colors.green[700]
+                                : Colors.orange[700],
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                           ),
@@ -531,7 +552,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                   if (!invoice.synced) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.orange.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(12),
@@ -597,17 +621,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                     children: [
                       Text(
                         DateFormat('dd/MM/yyyy').format(invoice.createdAt),
-                        style: TextStyle(
-                          color: Colors.grey[600],
-                          fontSize: 14,
-                        ),
+                        style: TextStyle(color: Colors.grey[600], fontSize: 14),
                       ),
                       Text(
                         DateFormat('HH:mm').format(invoice.createdAt),
-                        style: TextStyle(
-                          color: Colors.grey[500],
-                          fontSize: 12,
-                        ),
+                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
                       ),
                     ],
                   ),
@@ -620,11 +638,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> with TickerProviderStat
                 Row(
                   children: [
                     if (invoice.customerName != null) ...[
-                      Icon(
-                        Icons.person,
-                        size: 16,
-                        color: Colors.grey[500],
-                      ),
+                      Icon(Icons.person, size: 16, color: Colors.grey[500]),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(

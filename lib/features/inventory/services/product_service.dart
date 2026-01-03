@@ -201,56 +201,34 @@ class ProductService {
         }
       }
 
-      // PHASE 2: Ajouts/Mises à jour - SÉCURISÉ avec DÉDUPLICATION
+      // PHASE 2: Ajouts/Mises à jour - FIRESTORE EST LA SEULE SOURCE DE VÉRITÉ
       debugPrint(
-        '📝 ProductService: Mise à jour de ${firebaseProducts.length} produits',
+        '📝 ProductService: Mise à jour de ${firebaseProducts.length} produits depuis Firestore',
       );
       for (final product in firebaseProducts) {
         try {
           final existing = await _productsRepo.get(product.id);
 
-          // Calculer le stock réel basé sur les mouvements pour plus de précision
-          final currentCalculatedStock = await calculateCurrentStock(
-            product.id,
-            storeId,
-          );
+          // 🔥 FIRESTORE EST LA SEULE SOURCE DE VÉRITÉ
+          // Utiliser DIRECTEMENT la quantité de Firestore, pas recalculée
+          final firestoreProduct = product; // Utiliser tel quel de Firestore
 
-          final productWithUpdatedStock = product.copyWith(
-            quantity: currentCalculatedStock,
-          );
-
-          // 🔴 DÉDUPLICATION INTELLIGENTE: Comparer seulement les champs immuables
-          // La quantity peut changer (elle est calculée), donc on ne la compare pas
-          final needsUpdate =
-              existing == null ||
-              !_areProductFieldsIdentical(existing, productWithUpdatedStock);
-
-          if (existing != null && !needsUpdate) {
-            debugPrint(
-              '⏭️ ProductService: Produit inchangé (déduplication): ${product.name} (quantité: ${existing.quantity} -> ${productWithUpdatedStock.quantity})',
-            );
-            continue; // Skip l'écriture si les champs principaux n'ont pas changé
-          }
-
-          // Debug: Montrer pourquoi on met à jour
+          // Debug: Montrer ce qui se passe
           if (existing != null) {
             debugPrint(
-              '🔄 ProductService: Produit mis à jour: ${product.name} (quantité: ${existing.quantity} -> ${productWithUpdatedStock.quantity})',
+              '🔄 ProductService: Produit Firestore → Hive: ${product.name} (quantité: ${existing.quantity} → ${firestoreProduct.quantity})',
             );
           } else {
             debugPrint(
-              '➕ ProductService: Nouveau produit: ${product.name} (quantité: ${productWithUpdatedStock.quantity})',
+              '➕ ProductService: Nouveau produit depuis Firestore: ${product.name} (quantité: ${firestoreProduct.quantity})',
             );
           }
 
-          // Écrire seulement si différent ou nouveau
-          final success = await _productsRepo.put(
-            product.id,
-            productWithUpdatedStock,
-          );
+          // 🔥 TOUJOURS ÉCRASER HIVE AVEC FIRESTORE - PAS DE DÉDUPLICATION
+          final success = await _productsRepo.put(product.id, firestoreProduct);
           if (success) {
             debugPrint(
-              '💾 ProductService: Produit sauvegardé: ${product.name} (${currentCalculatedStock})',
+              '💾 ProductService: Produit synchronisé: ${product.name} (quantité Firestore: ${firestoreProduct.quantity})',
             );
           } else {
             debugPrint(
@@ -628,6 +606,55 @@ class ProductService {
       'price': price,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Met à jour uniquement le stock d'un produit dans Firestore ET Hive
+  /// Utilisé après une vente pour synchroniser les stocks
+  Future<void> updateProductStock(String productId, int newQuantity) async {
+    try {
+      debugPrint(
+        '🔄 ProductService: Mise à jour stock pour $productId: nouvelle quantité = $newQuantity',
+      );
+
+      // 1. Mettre à jour dans Firestore
+      await _firestore.collection('products').doc(productId).update({
+        'quantity': newQuantity,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      // 2. Mettre à jour dans Hive si le produit existe
+      if (_productsRepo.isReady) {
+        final existingProduct = await _productsRepo.get(productId);
+        if (existingProduct != null) {
+          final updatedProduct = existingProduct.copyWith(
+            quantity: newQuantity,
+          );
+          final success = await _productsRepo.put(productId, updatedProduct);
+          if (success) {
+            debugPrint(
+              '✅ ProductService: Stock mis à jour dans Hive pour ${existingProduct.name}',
+            );
+          } else {
+            debugPrint(
+              '⚠️ ProductService: Échec mise à jour stock dans Hive pour $productId',
+            );
+          }
+        } else {
+          debugPrint(
+            '⚠️ ProductService: Produit $productId non trouvé dans Hive pour mise à jour stock',
+          );
+        }
+      }
+
+      debugPrint(
+        '✅ ProductService: Stock mis à jour avec succès pour $productId',
+      );
+    } catch (e) {
+      debugPrint(
+        '❌ ProductService: Erreur mise à jour stock pour $productId: $e',
+      );
+      rethrow;
+    }
   }
 
   /// Retourne un stream des mouvements de stock pour un produit.

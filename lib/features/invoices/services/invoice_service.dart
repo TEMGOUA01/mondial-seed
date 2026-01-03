@@ -113,35 +113,17 @@ class InvoiceService {
       return Stream.value([]);
     }
 
-    // Lire UNIQUEMENT depuis Hive (comprend toutes les données)
-    // OPTIMISATION: Filtrer les événements pour éviter les re-renders inutiles
-    return _invoicesRepository.watch().where((event) {
-      // Ne traiter que les événements pertinents pour ce magasin
-      if (event.value is InvoiceHiveModel) {
-        final invoice = event.value as InvoiceHiveModel;
-        return invoice.storeId == storeId;
-      }
-      // Pour les suppressions/ajouts, traiter tous les événements
-      return true;
-    }).asyncMap((event) async { // Changé en asyncMap
+    // Stream simplifié pour éviter les boucles infinies
+    return _invoicesRepository.watch().asyncMap((event) async {
       try {
-        // Récupérer toutes les factures pour ce magasin
-        final allInvoices = (await _invoicesRepository.getAll())
+        final allInvoices = await _invoicesRepository.getAll();
+        final filteredInvoices = allInvoices
             .where((hiveInvoice) => hiveInvoice.storeId == storeId)
             .map((hiveInvoice) => hiveInvoice.toInvoiceModel())
-            .toList();
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-        // Trier par date décroissante (optimisé: trier seulement si nécessaire)
-        if (allInvoices.length > 1) {
-          allInvoices.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        }
-
-        // Log moins verbeux pour éviter la surcharge
-        if (allInvoices.isNotEmpty && allInvoices.length % 5 == 0) {
-          debugPrint('📋 ${allInvoices.length} factures pour $storeId');
-        }
-
-        return allInvoices;
+        return filteredInvoices;
       } catch (e) {
         debugPrint('❌ Erreur lecture factures Hive: $e');
         return <InvoiceModel>[];
@@ -265,6 +247,36 @@ class InvoiceService {
     } catch (e) {
       debugPrint('❌ Erreur marquage facture payée: $e');
       throw Exception('Erreur lors du marquage de la facture comme payée: $e');
+    }
+  }
+
+  /// Reprendre et payer une facture en attente
+  Future<bool> resumePendingInvoice({
+    required String invoiceId,
+    required String paymentMethod,
+  }) async {
+    try {
+      debugPrint('🔄 Reprise facture en attente: $invoiceId');
+
+      // 1. Vérifier que la facture existe et est en attente
+      final invoice = await getInvoiceById(invoiceId);
+      if (invoice == null) {
+        throw Exception('Facture non trouvée');
+      }
+
+      if (!invoice.isPending) {
+        throw Exception('Cette facture n\'est pas en attente');
+      }
+
+      // 2. Marquer la facture comme payée
+      await markInvoiceAsPaid(invoiceId, paymentMethod);
+
+      debugPrint('✅ Facture reprise avec succès: $invoiceId');
+      return true;
+
+    } catch (e) {
+      debugPrint('❌ Erreur reprise facture: $e');
+      throw Exception('Erreur lors de la reprise de la facture: $e');
     }
   }
 

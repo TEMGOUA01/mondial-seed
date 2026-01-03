@@ -34,6 +34,28 @@ class _InventoryScreenState extends State<InventoryScreen>
         _searchQuery = _searchController.text;
       });
     });
+
+    // 🔄 SYNCHRONISATION AUTOMATIQUE AU DÉMARRAGE
+    // Synchroniser automatiquement les produits au démarrage de l'écran
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoSyncProducts();
+    });
+  }
+
+  Future<void> _autoSyncProducts() async {
+    final sessionService = context.read<SessionService>();
+    final storeId = sessionService.currentUserStoreId;
+
+    if (storeId != null && storeId.isNotEmpty) {
+      debugPrint('🔄 InventoryScreen: Synchronisation automatique au démarrage pour store: $storeId');
+      try {
+        await context.read<ProductService>().syncProductsOnce(storeId);
+        debugPrint('✅ InventoryScreen: Synchronisation automatique terminée');
+      } catch (e) {
+        debugPrint('⚠️ InventoryScreen: Erreur synchronisation automatique: $e');
+        // Ne pas afficher d'erreur à l'utilisateur, continuer avec les données locales
+      }
+    }
   }
 
   Future<void> _syncProducts(BuildContext context) async {

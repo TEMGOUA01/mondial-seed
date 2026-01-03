@@ -16,8 +16,59 @@ import 'order_detail_screen.dart';
 /// - Utiliser orderService.getOrdersWithOfflineSupport()
 /// - Afficher un indicateur de statut de synchronisation
 /// - Bouton pour forcer la synchronisation
-class OrdersScreen extends StatelessWidget {
+class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
+
+  @override
+  State<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMixin {
+  late TabController _tabController;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text;
+      });
+    });
+
+    // 🔄 SYNCHRONISATION AUTOMATIQUE AU DÉMARRAGE
+    // Synchroniser automatiquement les commandes au démarrage de l'écran
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoSyncOrders();
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _autoSyncOrders() async {
+    final orderService = context.read<OrderService>();
+    final sessionService = context.read<SessionService>();
+    final storeId = sessionService.currentUserStoreId;
+
+    if (storeId != null && storeId.isNotEmpty) {
+      debugPrint('🔄 OrdersScreen: Synchronisation automatique au démarrage pour store: $storeId');
+      try {
+        // Synchroniser les commandes depuis Firestore vers Hive
+        await orderService.syncPendingOrders();
+        debugPrint('✅ OrdersScreen: Synchronisation automatique terminée');
+      } catch (e) {
+        debugPrint('⚠️ OrdersScreen: Erreur synchronisation automatique: $e');
+        // Ne pas afficher d'erreur à l'utilisateur, continuer avec les données locales
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -112,7 +112,11 @@ void main() async {
   final deliveryService = DeliveryService(sessionService, connectivityService);
   final pendingSalesRepository = HiveRepositoryProvider.pendingSales;
 
-  final syncService = SyncService(pendingSalesRepository, stockMovementEngine, productService);
+  final syncService = SyncService(
+    pendingSalesRepository,
+    stockMovementEngine,
+    productService,
+  );
 
   // Utiliser le repository dashboard singleton (déjà initialisé plus haut)
 

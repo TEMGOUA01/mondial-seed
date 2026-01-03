@@ -44,6 +44,22 @@ class ProductsRepository extends HiveRepository<Product> {
   /// Récupère les produits pour un magasin spécifique
   Future<List<Product>> getByStoreId(String storeId) async {
     final all = await getAll();
+
+    // 🔍 DEBUG: Afficher le contenu brut de la box avant filtrage
+    debugPrint('🔍 ProductsRepository: CONTENU BRUT DE LA BOX local_products:');
+    if (all.isEmpty) {
+      debugPrint('🔍 ProductsRepository: ❌ BOX VIDE - Aucun produit dans Hive');
+    } else {
+      debugPrint('🔍 ProductsRepository: ✅ ${all.length} produits dans Hive:');
+      for (var i = 0; i < all.length && i < 5; i++) { // Afficher max 5 premiers
+        final product = all[i];
+        debugPrint('🔍 ProductsRepository:   - ID: ${product.id}, Name: ${product.name}, StoreId: ${product.storeId}, Quantity: ${product.quantity}');
+      }
+      if (all.length > 5) {
+        debugPrint('🔍 ProductsRepository:   ... et ${all.length - 5} autres produits');
+      }
+    }
+
     final filtered = all
         .where((product) => product.storeId == storeId)
         .toList();
