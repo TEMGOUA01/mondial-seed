@@ -113,7 +113,7 @@ class OrderHiveModel {
   }
 
   /// Créer depuis OrderModel (pour sauvegarder offline)
-  factory OrderHiveModel.fromOrderModel(String orderId, OrderModel order) {
+  factory OrderHiveModel.fromOrderModel(String orderId, OrderModel order, {bool fromFirestore = false}) {
     return OrderHiveModel(
       localId: '${order.storeId}_${orderId}_${DateTime.now().millisecondsSinceEpoch}',
       orderId: orderId,
@@ -122,8 +122,8 @@ class OrderHiveModel {
       totalAmount: order.totalAmount,
       status: order.status,
       createdAt: order.createdAt,
-      isOffline: true,
-      synced: false, // Données fraîchement créées = non synchronisées
+      isOffline: fromFirestore ? false : true, // Si depuis Firestore, pas offline
+      synced: fromFirestore ? true : false, // Si depuis Firestore, déjà synchronisé
     );
   }
 

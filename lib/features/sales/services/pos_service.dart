@@ -199,16 +199,8 @@ class PosService extends ChangeNotifier {
 
     debugPrint('✅ PosService: Validation stock réussie, poursuite de la vente');
 
-    // MISE À JOUR OPTIMISTE DU STOCK LOCAL (UI instantanée)
-    if (!markAsPending) {
-      // Ne mettre à jour que pour les ventes normales, pas les pending
-      for (final cartItem in _cartItems) {
-        await _updateLocalStockOptimistically(
-          cartItem.product.id,
-          cartItem.quantity,
-        );
-      }
-    }
+    // SUPPRESSION: La mise à jour du stock doit se faire APRÈS confirmation de la vente
+    // Pas avant pour éviter les stocks négatifs en cas d'échec
 
     if (markAsPending) {
       // FACTURE EN ATTENTE: Ne pas décrémenter le stock, créer facture pending
@@ -237,6 +229,16 @@ class PosService extends ChangeNotifier {
 
       final availableStock = await _getAvailableStock(productId);
 
+      // VALIDATION RENFORCÉE: Interdire complètement les stocks négatifs
+      if (availableStock <= 0) {
+        final errorMsg =
+            '❌ STOCK ÉPUISÉ: "$productName" n\'est plus disponible '
+            '(stock actuel: $availableStock). Retirez cet article du panier.';
+
+        debugPrint('🚫 PosService: $errorMsg');
+        return _StockValidationResult(isValid: false, errorMessage: errorMsg);
+      }
+
       if (requestedQuantity > availableStock) {
         final errorMsg =
             'Stock insuffisant pour "$productName". '
@@ -246,12 +248,25 @@ class PosService extends ChangeNotifier {
         return _StockValidationResult(isValid: false, errorMessage: errorMsg);
       }
 
+      // Vérification supplémentaire: le stock restant doit être >= 0
+      final remainingStock = availableStock - requestedQuantity;
+      if (remainingStock < 0) {
+        final errorMsg =
+            '❌ IMPOSSIBLE: Cette vente rendrait le stock négatif pour "$productName". '
+            'Stock actuel: $availableStock, Demandé: $requestedQuantity';
+
+        debugPrint('🚫 PosService: $errorMsg');
+        return _StockValidationResult(isValid: false, errorMessage: errorMsg);
+      }
+
       debugPrint(
-        '✅ PosService: Stock OK pour $productName ($requestedQuantity ≤ $availableStock)',
+        '✅ PosService: Stock OK pour $productName ($requestedQuantity ≤ $availableStock → reste: $remainingStock)',
       );
     }
 
-    debugPrint('✅ PosService: Validation stock complète réussie');
+    debugPrint(
+      '✅ PosService: Validation stock complète réussie - aucun risque de stock négatif',
+    );
     return _StockValidationResult(isValid: true);
   }
 
@@ -422,9 +437,6 @@ class PosService extends ChangeNotifier {
     String paymentMethod,
   ) async {
     try {
-      // OPTIMISTIC UI: Décrémenter le stock localement AVANT de sauvegarder
-      await _decrementLocalStock();
-
       // Créer la vente en attente
       final pendingSale = PendingSale(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -719,6 +731,7 @@ class PosService extends ChangeNotifier {
 
   /// Met à jour le stock local de manière optimiste (UI instantanée)
   /// Appelé au début du checkout pour refléter immédiatement la baisse de stock
+  /// VALIDATION RENFORCÉE: Empêche TOUS les stocks négatifs
   Future<void> _updateLocalStockOptimistically(
     String productId,
     int quantitySold,
@@ -726,25 +739,39 @@ class PosService extends ChangeNotifier {
     try {
       final existingProduct = await _productsRepo.get(productId);
       if (existingProduct != null) {
-        final newQuantity = existingProduct.quantity - quantitySold;
-        if (newQuantity >= 0) {
-          final updatedProduct = existingProduct.copyWith(
-            quantity: newQuantity,
-          );
-          await _productsRepo.put(productId, updatedProduct);
+        final currentStock = existingProduct.quantity;
+        final newQuantity = currentStock - quantitySold;
+
+        // VALIDATION ABSOLUE: Interdire tout passage en négatif
+        if (newQuantity < 0) {
           debugPrint(
-            '📦 PosService: Stock local mis à jour - ${existingProduct.name}: ${existingProduct.quantity} → $newQuantity',
+            '🚫 PosService: BLOQUÉ - Stock deviendrait négatif pour ${existingProduct.name} '
+            '(${currentStock} - ${quantitySold} = ${newQuantity}). Vente annulée.',
           );
-        } else {
-          debugPrint(
-            '⚠️ PosService: Stock insuffisant détecté pour $productId (local: ${existingProduct.quantity}, demandé: $quantitySold)',
+          throw Exception(
+            'Stock insuffisant pour ${existingProduct.name}. '
+            'Disponible: $currentStock, Demandé: $quantitySold',
           );
         }
+
+        // Mise à jour seulement si le stock reste positif ou nul
+        final updatedProduct = existingProduct.copyWith(quantity: newQuantity);
+        await _productsRepo.put(productId, updatedProduct);
+        debugPrint(
+          '📦 PosService: Stock local mis à jour - ${existingProduct.name}: '
+          '${existingProduct.quantity} → $newQuantity ✅',
+        );
+      } else {
+        debugPrint(
+          '❌ PosService: Produit $productId non trouvé pour mise à jour stock',
+        );
+        throw Exception('Produit non trouvé: $productId');
       }
     } catch (e) {
       debugPrint(
         '❌ PosService: Erreur mise à jour stock local pour $productId: $e',
       );
+      rethrow; // Re-throw pour annuler la vente
     }
   }
 }

@@ -58,15 +58,25 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
     final storeId = sessionService.currentUserStoreId;
 
     if (storeId != null && storeId.isNotEmpty) {
-      debugPrint('🔄 OrdersScreen: Synchronisation automatique au démarrage pour store: $storeId');
+      debugPrint('🔄 OrdersScreen: Synchronisation automatique au démarrage pour store: "$storeId"');
       try {
-        // Synchroniser les commandes depuis Firestore vers Hive
-        await orderService.syncPendingOrders();
+        // Synchroniser TOUTES les commandes depuis Firestore vers Hive
+        await orderService.syncAllOrdersFromFirestore();
         debugPrint('✅ OrdersScreen: Synchronisation automatique terminée');
+
+        // Vérifier le contenu de la box après synchronisation
+        final box = await Hive.openBox<OrderHiveModel>('orders_pending');
+        final allOrders = box.values.toList();
+        debugPrint('📊 OrdersScreen: Box contient ${allOrders.length} commandes au total');
+        final storeOrders = allOrders.where((o) => o.storeId == storeId).toList();
+        debugPrint('📊 OrdersScreen: ${storeOrders.length} commandes pour store "$storeId"');
+
       } catch (e) {
         debugPrint('⚠️ OrdersScreen: Erreur synchronisation automatique: $e');
         // Ne pas afficher d'erreur à l'utilisateur, continuer avec les données locales
       }
+    } else {
+      debugPrint('⚠️ OrdersScreen: StoreId null ou vide, synchronisation ignorée');
     }
   }
 
@@ -97,6 +107,55 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
             },
             tooltip: 'Filtrer',
           ),
+          // DEBUG: Bouton pour tester la synchronisation
+          IconButton(
+            icon: const Icon(Icons.sync),
+            onPressed: () async {
+              final storeId = context.read<SessionService>().currentUserStoreId;
+              debugPrint('🔍 DEBUG: Test synchronisation manuelle pour store: $storeId');
+
+              try {
+                await context.read<OrderService>().syncAllOrdersFromFirestore();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Synchronisation terminée - vérifier logs')),
+                );
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Erreur: $e')),
+                );
+              }
+            },
+            tooltip: 'Synchroniser',
+          ),
+          // DEBUG: Bouton pour inspecter la box Hive
+          IconButton(
+            icon: const Icon(Icons.info),
+            onPressed: () async {
+              final storeId = context.read<SessionService>().currentUserStoreId;
+              final box = await Hive.openBox<OrderHiveModel>('orders_pending');
+
+              debugPrint('🔍 DEBUG: Inspection box Hive "orders_pending"');
+              debugPrint('📊 Total dans box: ${box.length} éléments');
+
+              if (box.isNotEmpty) {
+                final allOrders = box.values.toList();
+                debugPrint('📋 Toutes les commandes:');
+                for (final order in allOrders.take(5)) {
+                  debugPrint('  - ID: ${order.orderId}, Store: ${order.storeId}, Type: ${order.type}, Total: ${order.totalAmount}, Synced: ${order.synced}');
+                }
+
+                if (storeId != null) {
+                  final storeOrders = allOrders.where((o) => o.storeId == storeId).toList();
+                  debugPrint('📋 Commandes pour store "$storeId": ${storeOrders.length}');
+                }
+              }
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Inspection terminée - voir logs (${box.length} éléments)')),
+              );
+            },
+            tooltip: 'Inspecter Box',
+          ),
         ],
       ),
       body: Container(
@@ -120,6 +179,8 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
                       .map((order) => order.toOrderModel())
                       .toList()
                     ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+                  debugPrint('📋 OrdersScreen: ${orders.length} commandes chargées depuis Hive pour store: $storeId');
 
                   if (orders.isEmpty) {
                     return _buildEmptyStateWithTestData(context, orderService);

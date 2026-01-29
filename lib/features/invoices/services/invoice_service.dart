@@ -305,6 +305,49 @@ class InvoiceService {
   }
 
   /// Synchronise les factures non synchronisées avec Firestore en arrière-plan
+  /// Synchronise TOUTES les factures depuis Firestore vers Hive
+  /// Contrairement à syncPendingInvoices(), cette méthode récupère toutes les factures
+  Future<void> syncAllInvoicesFromFirestore() async {
+    // Vérifier la connexion Internet
+    if (!_connectivityService.isOnline) {
+      debugPrint('🚫 Pas de connexion internet - synchronisation annulée');
+      return;
+    }
+
+    try {
+      debugPrint('🔄 Début synchronisation complète des factures depuis Firestore');
+
+      // Récupérer TOUTES les factures depuis Firestore pour ce store
+      final invoicesSnapshot = await _firestore
+          .collection('invoices')
+          .where('storeId', isEqualTo: _sessionService.currentUserStoreId)
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      final firestoreInvoices = invoicesSnapshot.docs;
+      debugPrint('📦 ${firestoreInvoices.length} factures trouvées dans Firestore pour store: ${_sessionService.currentUserStoreId}');
+
+      // Convertir et sauvegarder dans Hive
+      for (final doc in firestoreInvoices) {
+        try {
+          final invoiceModel = InvoiceModel.fromFirestore(doc);
+          final hiveInvoice = InvoiceHiveModel.fromInvoiceModel(doc.id, invoiceModel);
+
+          await _invoicesRepository.put(hiveInvoice.localId, hiveInvoice);
+          debugPrint('✅ Facture synchronisée: ${hiveInvoice.invoiceId}');
+        } catch (e) {
+          debugPrint('❌ Erreur conversion facture ${doc.id}: $e');
+        }
+      }
+
+      debugPrint('✅ Synchronisation complète des factures terminée');
+
+    } catch (e) {
+      debugPrint('❌ Erreur synchronisation complète des factures: $e');
+      rethrow;
+    }
+  }
+
   Future<void> syncPendingInvoices() async {
     if (!_connectivityService.isOnline) {
       debugPrint('🔌 Hors ligne, synchronisation factures ignorée');

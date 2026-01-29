@@ -61,7 +61,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 value: _category,
                 decoration: const InputDecoration(labelText: 'Catégorie'),
                 items: _categories.map((category) {
-                  return DropdownMenuItem(value: category, child: Text(category));
+                  return DropdownMenuItem(
+                    value: category,
+                    child: Text(category),
+                  );
                 }).toList(),
                 onChanged: (value) {
                   setState(() {
@@ -94,7 +97,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
               ),
               const SizedBox(height: AppTheme.spacingM),
               TextFormField(
-                decoration: const InputDecoration(labelText: 'Quantité initiale'),
+                decoration: const InputDecoration(
+                  labelText: 'Quantité initiale',
+                ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -142,7 +147,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.goldenAccent,
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingM),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppTheme.spacingM,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppTheme.mediumRadius,
                   ),
@@ -157,6 +164,21 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   Future<void> _submitForm() async {
+    final storeId = context.read<SessionService>().currentUserStoreId;
+
+    if (storeId == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Erreur: Magasin non défini. Veuillez vous reconnecter.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
 
@@ -166,12 +188,17 @@ class _AddProductScreenState extends State<AddProductScreen> {
           category: _category,
           price: double.parse(_price), // Conversion en double
           quantity: int.parse(_quantity), // Conversion en int
-          storeId: context.read<SessionService>().currentUserStoreId!,
+          storeId: storeId,
           expirationDate: _expirationDate,
         );
         if (mounted) {
-          FeedbackUtils.showSuccessSnackBar(context, 'Produit ajouté avec succès !');
-          Navigator.of(context).pop(); // Retour à l'écran précédent (Inventaire)
+          FeedbackUtils.showSuccessSnackBar(
+            context,
+            'Produit ajouté avec succès !',
+          );
+          Navigator.of(
+            context,
+          ).pop(); // Retour à l'écran précédent (Inventaire)
         }
       } catch (e) {
         if (mounted) {
@@ -183,4 +210,3 @@ class _AddProductScreenState extends State<AddProductScreen> {
     }
   }
 }
-

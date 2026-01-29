@@ -277,16 +277,18 @@ class OrderService {
           .get();
 
       final firestoreOrders = ordersSnapshot.docs;
-      debugPrint('📦 ${firestoreOrders.length} commandes trouvées dans Firestore');
+      debugPrint('📦 ${firestoreOrders.length} commandes trouvées dans Firestore pour store: ${_sessionService.currentUserStoreId}');
 
       // Convertir et sauvegarder dans Hive
       for (final doc in firestoreOrders) {
         try {
           final orderModel = OrderModel.fromFirestore(doc);
-          final hiveOrder = OrderHiveModel.fromOrderModel(doc.id, orderModel);
+          debugPrint('📋 Conversion commande ${doc.id}: storeId=${orderModel.storeId}, type=${orderModel.type}, total=${orderModel.totalAmount}');
+
+          final hiveOrder = OrderHiveModel.fromOrderModel(doc.id, orderModel, fromFirestore: true);
 
           await _ordersRepository.put(hiveOrder.localId, hiveOrder);
-          debugPrint('✅ Commande synchronisée: ${hiveOrder.orderId}');
+          debugPrint('✅ Commande synchronisée: ${hiveOrder.orderId} (localId: ${hiveOrder.localId})');
         } catch (e) {
           debugPrint('❌ Erreur conversion commande ${doc.id}: $e');
         }

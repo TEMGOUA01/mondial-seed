@@ -40,8 +40,8 @@ class _InvoicesScreenState extends State<InvoicesScreen>
         '🔄 InvoicesScreen: Synchronisation automatique au démarrage pour store: $storeId',
       );
       try {
-        // Synchroniser les factures depuis Firestore vers Hive
-        await invoiceService.syncPendingInvoices();
+        // Synchroniser TOUTES les factures depuis Firestore vers Hive
+        await invoiceService.syncAllInvoicesFromFirestore();
         debugPrint('✅ InvoicesScreen: Synchronisation automatique terminée');
       } catch (e) {
         debugPrint('⚠️ InvoicesScreen: Erreur synchronisation automatique: $e');
@@ -91,6 +91,10 @@ class _InvoicesScreenState extends State<InvoicesScreen>
                     }
 
                     final invoices = snapshot.data ?? [];
+
+                    debugPrint(
+                      '📋 InvoicesScreen: ${invoices.length} factures chargées depuis Hive',
+                    );
 
                     if (invoices.isEmpty) {
                       return _buildEmptyState();
