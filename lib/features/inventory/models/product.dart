@@ -17,6 +17,9 @@ class Product {
   @HiveField(3)
   final double price;
 
+  @HiveField(8)
+  final double costPrice;
+
   @HiveField(4)
   final int quantity; // Changement de 'stock' à 'quantity'
 
@@ -26,20 +29,30 @@ class Product {
   @HiveField(6)
   final DateTime? expirationDate;
 
+  @HiveField(7)
+  final String sku;
+
+  @HiveField(9)
+  final DateTime? updatedAt;
+
   Product({
     required this.id,
     required this.name,
     required this.category,
     required this.price,
+    required this.costPrice,
     required this.quantity, // Changement de 'stock' à 'quantity'
     required this.storeId,
     this.expirationDate,
+    required this.sku,
+    this.updatedAt,
   });
 
   /// Validation des catégories autorisées
   static const List<String> _validCategories = [
-    'Semences', 'Légumes', 'Fruits', 'Engrais', 'Outils', 'Autres'
+    'Semences', 'Légumes', 'Fruits', 'Engrais', 'Outils', 'Matériel', 'Autres'
   ];
+
 
   static bool _isValidCategory(String category) {
     return _validCategories.contains(category);
@@ -68,8 +81,13 @@ class Product {
         // Mais on garde une trace pour debug
       }
 
-      // Validation du storeId
-      final storeId = data['storeId']?.toString().trim() ?? '';
+      // Validation du storeId (compat legacy)
+      // Certains anciens produits utilisaient d'autres clés (store, store_id, magasinId, etc.).
+      final storeId =
+          (data['storeId'] ?? data['store'] ?? data['store_id'] ?? data['magasinId'])
+                  ?.toString()
+                  .trim() ??
+              '';
       if (storeId.isEmpty) {
         throw ArgumentError('Le storeId est obligatoire');
       }
@@ -81,7 +99,13 @@ class Product {
         throw ArgumentError('Le prix ne peut pas être négatif: $price');
       }
 
-      final rawQuantity = data['quantity'];
+      final rawCostPrice = data['costPrice'];
+      final costPrice = rawCostPrice is num ? rawCostPrice.toDouble() : 0.0;
+      if (costPrice < 0) {
+        throw ArgumentError('Le prix d\'achat ne peut pas être négatif: $costPrice');
+      }
+
+      final rawQuantity = data['quantity'] ?? data['stock'] ?? data['qty'];
       final quantity = rawQuantity is num ? rawQuantity.toInt() : 0;
       if (quantity < 0) {
         throw ArgumentError('La quantité ne peut pas être négative: $quantity');
@@ -99,14 +123,22 @@ class Product {
         }
       }
 
+      DateTime? updatedAt;
+      if (data['updatedAt'] is Timestamp) {
+        updatedAt = (data['updatedAt'] as Timestamp).toDate();
+      }
+
       return Product(
         id: id,
         name: name,
         category: _isValidCategory(category) ? category : 'Autres',
         price: price,
+        costPrice: costPrice,
         quantity: quantity,
         storeId: storeId,
         expirationDate: expirationDate,
+        sku: data['sku']?.toString().trim() ?? '',
+        updatedAt: updatedAt,
       );
     } catch (e) {
       // En cas d'erreur, retourner un produit par défaut avec l'erreur
@@ -115,8 +147,10 @@ class Product {
         name: 'Erreur de chargement: ${e.toString()}',
         category: 'Erreur',
         price: 0.0,
+        costPrice: 0.0,
         quantity: 0,
         storeId: '',
+        sku: '',
     );
     }
   }
@@ -126,9 +160,12 @@ class Product {
       'name': name,
       'category': category,
       'price': price, // Utilisation du nom de champ 'price' de Firestore
+      'costPrice': costPrice,
       'quantity': quantity, // Utilisation du nom de champ 'quantity' de Firestore
       'storeId': storeId,
       'expirationDate': expirationDate != null ? Timestamp.fromDate(expirationDate!) : null,
+      'sku': sku,
+      'updatedAt': FieldValue.serverTimestamp(),
     };
   }
 
@@ -137,18 +174,24 @@ class Product {
     String? name,
     String? category,
     double? price,
+    double? costPrice,
     int? quantity,
     String? storeId,
     DateTime? expirationDate,
+    String? sku,
+    DateTime? updatedAt,
   }) {
     return Product(
       id: id ?? this.id,
       name: name ?? this.name,
       category: category ?? this.category,
       price: price ?? this.price,
+      costPrice: costPrice ?? this.costPrice,
       quantity: quantity ?? this.quantity,
       storeId: storeId ?? this.storeId,
       expirationDate: expirationDate ?? this.expirationDate,
+      sku: sku ?? this.sku,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 }

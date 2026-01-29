@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'order_model.dart';
 
@@ -29,7 +30,9 @@ class OrderHiveModelAdapter extends TypeAdapter<OrderHiveModel> {
       );
     } catch (e) {
       // En cas d'erreur de désérialisation, créer une commande vide sécurisée
-      print('⚠️ OrderHiveModelAdapter: Erreur de désérialisation, création d\'une commande vide: $e');
+      debugPrint(
+        '⚠️ OrderHiveModelAdapter: Erreur de désérialisation, création d\'une commande vide: $e',
+      );
       return OrderHiveModel.safe();
     }
   }
@@ -127,17 +130,33 @@ class OrderHiveModel {
     );
   }
 
-  /// Convertir vers OrderModel (pour l'affichage)
-  OrderModel toOrderModel() {
-    return OrderModel(
-      id: orderId,
+  /// Créer une copie synchronisée
+  OrderHiveModel copyWithSynced() {
+    return OrderHiveModel(
+      localId: localId,
+      orderId: orderId,
       type: type,
       storeId: storeId,
       totalAmount: totalAmount,
       status: status,
       createdAt: createdAt,
-      isOffline: isOffline,
-      synced: synced,
+      isOffline: false, // Maintenant synchronisée
+      synced: true, // Marquer comme synchronisée
+    );
+  }
+
+  /// Convertir vers OrderModel (pour l'affichage)
+  OrderModel toOrderModel() {
+    return OrderModel(
+      id: orderId,
+      localId: localId,
+      firestoreId: orderId, // Pour les commandes synchronisées, orderId = firestoreId
+      type: type,
+      storeId: storeId,
+      totalAmount: totalAmount,
+      status: status,
+      createdAt: createdAt,
+      isSynced: synced,
     );
   }
 

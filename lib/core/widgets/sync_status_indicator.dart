@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/connectivity_service.dart';
-import '../../core/services/sync_service.dart';
+import '../../core/services/synchronization_service.dart';
 
 class SyncStatusIndicator extends StatefulWidget {
   const SyncStatusIndicator({super.key});
@@ -31,7 +31,7 @@ class _SyncStatusIndicatorState extends State<SyncStatusIndicator>
 
   @override
   Widget build(BuildContext context) {
-    return Consumer2<ConnectivityService?, SyncService?>(
+    return Consumer2<ConnectivityService?, SynchronizationService?>(
       builder: (context, connectivityService, syncService, child) {
         if (connectivityService == null) {
           // Fallback si ConnectivityService n'est pas disponible

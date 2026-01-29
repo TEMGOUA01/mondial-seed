@@ -57,7 +57,7 @@ class InvoiceHiveModel extends HiveObject {
   /// Créer depuis InvoiceModel (pour sauvegarder offline)
   factory InvoiceHiveModel.fromInvoiceModel(String invoiceId, InvoiceModel invoice) {
     return InvoiceHiveModel(
-      localId: '${invoice.storeId}_${invoiceId}_${DateTime.now().millisecondsSinceEpoch}',
+      localId: invoiceId,
       invoiceId: invoiceId,
       orderId: invoice.orderId,
       storeId: invoice.storeId,
@@ -67,7 +67,7 @@ class InvoiceHiveModel extends HiveObject {
       status: invoice.status,
       createdAt: invoice.createdAt,
       paidAt: invoice.paidAt,
-      synced: false, // Données fraîchement créées = non synchronisées
+      synced: invoice.synced,
     );
   }
 

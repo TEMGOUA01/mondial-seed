@@ -32,4 +32,10 @@ class SafeCast {
     }
     return defaultValue;
   }
+
+  static String? toStringValue(dynamic value) {
+    if (value == null) return null;
+    if (value is String) return value;
+    return value.toString();
+  }
 }

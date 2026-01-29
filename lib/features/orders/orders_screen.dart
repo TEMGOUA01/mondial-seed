@@ -26,7 +26,6 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
 
   @override
   void initState() {
@@ -34,7 +33,7 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
     _tabController = TabController(length: 3, vsync: this);
     _searchController.addListener(() {
       setState(() {
-        _searchQuery = _searchController.text;
+        // refresh UI
       });
     });
 
@@ -65,7 +64,9 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
         debugPrint('✅ OrdersScreen: Synchronisation automatique terminée');
 
         // Vérifier le contenu de la box après synchronisation
-        final box = await Hive.openBox<OrderHiveModel>('orders_pending');
+        final box = Hive.isBoxOpen('orders_pending')
+            ? Hive.box<OrderHiveModel>('orders_pending')
+            : await Hive.openBox<OrderHiveModel>('orders_pending');
         final allOrders = box.values.toList();
         debugPrint('📊 OrdersScreen: Box contient ${allOrders.length} commandes au total');
         final storeOrders = allOrders.where((o) => o.storeId == storeId).toList();
@@ -115,12 +116,17 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
               debugPrint('🔍 DEBUG: Test synchronisation manuelle pour store: $storeId');
 
               try {
-                await context.read<OrderService>().syncAllOrdersFromFirestore();
-                ScaffoldMessenger.of(context).showSnackBar(
+                final orderService = context.read<OrderService>();
+                await orderService.syncAllOrdersFromFirestore();
+                if (!context.mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                messenger.showSnackBar(
                   const SnackBar(content: Text('Synchronisation terminée - vérifier logs')),
                 );
               } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                if (!context.mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                messenger.showSnackBar(
                   SnackBar(content: Text('Erreur: $e')),
                 );
               }
@@ -132,7 +138,9 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
             icon: const Icon(Icons.info),
             onPressed: () async {
               final storeId = context.read<SessionService>().currentUserStoreId;
-              final box = await Hive.openBox<OrderHiveModel>('orders_pending');
+              final box = Hive.isBoxOpen('orders_pending')
+                  ? Hive.box<OrderHiveModel>('orders_pending')
+                  : await Hive.openBox<OrderHiveModel>('orders_pending');
 
               debugPrint('🔍 DEBUG: Inspection box Hive "orders_pending"');
               debugPrint('📊 Total dans box: ${box.length} éléments');
@@ -150,7 +158,9 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
                 }
               }
 
-              ScaffoldMessenger.of(context).showSnackBar(
+              if (!context.mounted) return;
+              final messenger = ScaffoldMessenger.of(context);
+              messenger.showSnackBar(
                 SnackBar(content: Text('Inspection terminée - voir logs (${box.length} éléments)')),
               );
             },
@@ -159,7 +169,7 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
         ],
       ),
       body: Container(
-        color: Colors.grey[50],
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: Consumer<OrderService>(
           builder: (context, orderService, child) {
             return ValueListenableBuilder(
@@ -377,7 +387,7 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
-                      color: _getOrderColor(order.type).withOpacity(0.1),
+                      color: _getOrderColor(order.type).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -409,7 +419,7 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: _getOrderColor(order.type).withOpacity(0.1),
+                                color: _getOrderColor(order.type).withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -427,10 +437,10 @@ class _OrdersScreenState extends State<OrdersScreen> with TickerProviderStateMix
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.orange.withOpacity(0.1),
+                                  color: Colors.orange.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: Colors.orange.withOpacity(0.3),
+                                    color: Colors.orange.withValues(alpha: 0.3),
                                     width: 1,
                                   ),
                                 ),

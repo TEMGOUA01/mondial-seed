@@ -12,6 +12,7 @@ android {
     namespace = "com.example.untitled"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "27.0.12077973"
+    ndkPath = "C:\\AndroidSDK\\ndk\\27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

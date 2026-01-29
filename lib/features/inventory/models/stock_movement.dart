@@ -4,6 +4,8 @@ enum StockMovementType {
   entry,
   exit,
   adjustment,
+  transfer,
+  consignmentOut,
 }
 
 class StockMovement {
@@ -31,7 +33,7 @@ class StockMovement {
     this.comment,
   });
 
-  /// Robust factory: accepte Map<dynamic,dynamic>, gère createdAt absent ou non‑Timestamp
+  /// Robust factory: accepte Map dynamic-dynamic, gère createdAt absent ou non‑Timestamp
   factory StockMovement.fromFirestore(dynamic rawData, String id) {
     final Map<String, dynamic> data;
     if (rawData == null) {

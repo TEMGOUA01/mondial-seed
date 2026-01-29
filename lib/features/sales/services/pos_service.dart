@@ -1,17 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/services/connectivity_service.dart';
+import '../../../core/services/session_service.dart';
+import '../../../core/storage/hive_repositories.dart';
 import '../../inventory/models/product.dart';
 import '../../inventory/models/stock_movement.dart';
 import '../../inventory/services/product_service.dart';
-import '../../../core/services/connectivity_service.dart';
-import '../../../core/services/session_service.dart';
-import '../../orders/services/order_service.dart';
-import '../../invoices/services/invoice_service.dart';
+import '../../inventory/services/inventory_service.dart';
 import '../../inventory/services/stock_movement_engine.dart';
-import '../../../core/storage/hive_repositories.dart';
-import '../../../core/storage/hive_safe_wrapper.dart';
+import '../../orders/models/order_hive_model.dart';
 import '../models/cart_item.dart';
 import '../models/pending_sale.dart';
+import '../../debts/services/debt_service.dart';
+import '../../inventory/services/embedded_stock_service.dart';
+import '../../invoices/services/invoice_service.dart';
+import '../../orders/models/order_model.dart';
 
 class _StockValidationResult {
   final bool isValid;
@@ -28,19 +33,24 @@ class PosService extends ChangeNotifier {
   // Dépendances injectées (nullable pour éviter crash si lecture avant update)
   ConnectivityService? _connectivityService;
   SessionService? _sessionService;
-  OrderService? _orderService;
   InvoiceService? _invoiceService;
   StockMovementEngine? _stockMovementEngine;
+  InventoryService? _inventoryService;
   ProductService? _productService;
+  EmbeddedStockService? _embeddedStockService;
+  DebtService? _debtService;
 
   // REPOSITORIES SÉCURISÉS
-  final PendingSalesRepository _pendingSalesRepo =
-      HiveRepositoryProvider.pendingSales;
   final ProductsRepository _productsRepo = HiveRepositoryProvider.products;
+  final OrdersRepository _ordersRepository = HiveRepositoryProvider.orders;
 
   Stream<List<Product>>? _productsStream;
 
   Stream<List<Product>>? get productsStream => _productsStream;
+
+  String? _saleStoreId;
+
+  String? get saleStoreId => _saleStoreId;
 
   String _searchQuery = '';
 
@@ -53,38 +63,121 @@ class PosService extends ChangeNotifier {
   // Constructeur sans dépendances — injection via ChangeNotifierProxyProvider.update
   PosService();
 
+  Future<String> _resolveStoreIdSafe(String? storeId) async {
+    final raw = storeId?.trim() ?? '';
+    if (raw.isEmpty) return '';
+    try {
+      return await _productService?.resolveStoreId(raw) ?? raw;
+    } catch (_) {
+      return raw;
+    }
+  }
+
   /// Injection tardive des dépendances ; appelée depuis ChangeNotifierProxyProvider.update
   void setDependencies(
     ConnectivityService connectivityService,
     SessionService sessionService,
-    OrderService orderService,
     InvoiceService invoiceService,
     StockMovementEngine stockMovementEngine,
     ProductService productService,
+    InventoryService inventoryService,
   ) {
     _connectivityService = connectivityService;
-    _session_service_set(sessionService);
-    _orderService = orderService;
+    _setSessionService(sessionService);
     _invoiceService = invoiceService;
     _stockMovementEngine = stockMovementEngine;
+    _inventoryService = inventoryService;
     _productService = productService;
-    _productsStream = _productService!.getProductsByStore(
-      _sessionService!.currentUserStoreId!,
+
+    final storeId = _sessionService?.currentUserStoreId;
+    final canViewGlobal = _sessionService?.canViewGlobalStock == true;
+
+    debugPrint(
+      '🧾 PosService.setDependencies: role=${_sessionService?.currentUserRole} canViewGlobal=$canViewGlobal sessionStoreId=$storeId',
     );
+
+    if (canViewGlobal) {
+      _saleStoreId = null;
+      _productsStream = productService.getAllProducts().asBroadcastStream();
+      debugPrint('🧾 PosService: productsStream = getAllProducts()');
+    } else if (storeId != null && storeId.isNotEmpty) {
+      _productsStream = productService.getProductsByStore(storeId).asBroadcastStream();
+      debugPrint('🧾 PosService: productsStream = getProductsByStore($storeId)');
+
+      // IMPORTANT: normaliser le storeId de vente avec la même résolution que ProductService.
+      // Sinon, si storeId est un alias legacy, le filtre POS peut exclure tous les produits.
+      Future.microtask(() async {
+        final resolved = await _resolveStoreIdSafe(storeId);
+        if (resolved.isNotEmpty) {
+          _saleStoreId = resolved;
+          debugPrint('🧾 PosService: saleStoreId resolved => $_saleStoreId');
+          if (hasListeners) notifyListeners();
+        }
+      });
+    } else {
+      debugPrint(
+        '⚠️ PosService: StoreId non disponible pour charger les produits',
+      );
+      _saleStoreId = null;
+      _productsStream = Stream.value(const <Product>[]).asBroadcastStream();
+    }
+
+    // Important: forcer l'UI à rebuilder quand le stream change.
+    // Ne pas notifier pendant un build (sinon: setState/markNeedsBuild during build).
+    Future.microtask(() {
+      try {
+        if (!hasListeners) return;
+        notifyListeners();
+      } catch (_) {
+        // ignore
+      }
+    });
   }
 
-  void _session_service_set(SessionService session) {
-    _session_service_set_impl(session);
+  /// Injection d'EmbeddedStockService (peut être appelée après initialisation)
+  void setEmbeddedStockService(EmbeddedStockService embeddedStockService) {
+    _embeddedStockService = embeddedStockService;
   }
 
-  // private setter impl separated to avoid naming confusions
-  void _session_service_set_impl(SessionService session) {
+  void setDebtService(DebtService debtService) {
+    _debtService = debtService;
+  }
+
+  void _setSessionService(SessionService session) {
     _sessionService = session;
   }
 
   void updateSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
+  }
+
+  void setSaleStoreId(String? storeId) {
+    final normalized = storeId?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      if (_saleStoreId == null) return;
+      _saleStoreId = null;
+      notifyListeners();
+      return;
+    }
+
+    Future.microtask(() async {
+      final resolved = await _resolveStoreIdSafe(normalized);
+      final next = resolved.isNotEmpty ? resolved : normalized;
+      if (_saleStoreId == next) return;
+      _saleStoreId = next;
+      if (hasListeners) notifyListeners();
+    });
+  }
+
+  String? _getEffectiveSaleStoreId() {
+    final canViewGlobal = _sessionService?.canViewGlobalStock == true;
+    if (canViewGlobal) return _saleStoreId;
+
+    final resolved = _saleStoreId?.trim() ?? '';
+    if (resolved.isNotEmpty) return resolved;
+
+    return _sessionService?.currentUserStoreId;
   }
 
   /// Ajoute un produit au panier avec vérification du stock sécurisée
@@ -164,16 +257,32 @@ class PosService extends ChangeNotifier {
 
   // Méthode pour filtrer les produits selon la recherche
   List<Product> filterProducts(List<Product> products) {
-    if (_searchQuery.isEmpty) return products;
+    final canViewGlobal = _sessionService?.canViewGlobalStock == true;
+    final effectiveStoreId = canViewGlobal ? _saleStoreId : null;
+
+    debugPrint(
+      '🧾 PosService.filterProducts: input=${products.length} canViewGlobal=$canViewGlobal saleStoreId=$effectiveStoreId search="$_searchQuery"',
+    );
+
+    final base = (canViewGlobal && effectiveStoreId != null)
+        ? products.where((p) => p.storeId == effectiveStoreId).toList()
+        : products;
+
+    debugPrint('🧾 PosService.filterProducts: afterStoreFilter=${base.length}');
+
+    if (_searchQuery.isEmpty) return base;
 
     final q = _searchQuery.toLowerCase();
-    return products
+    final out = base
         .where(
           (p) =>
               p.name.toLowerCase().contains(q) ||
               p.category.toLowerCase().contains(q),
         )
         .toList();
+
+    debugPrint('🧾 PosService.filterProducts: afterSearchFilter=${out.length}');
+    return out;
   }
 
   Future<bool> checkout({
@@ -185,7 +294,15 @@ class PosService extends ChangeNotifier {
     }
 
     final userId = _sessionService!.currentUserId;
-    final storeId = _sessionService!.currentUserStoreId;
+    final storeIdCandidate = _getEffectiveSaleStoreId();
+    final resolvedStoreId = await _resolveStoreIdSafe(storeIdCandidate);
+    final storeId = resolvedStoreId.isNotEmpty
+        ? resolvedStoreId
+        : (storeIdCandidate?.trim().isNotEmpty == true ? storeIdCandidate!.trim() : null);
+
+    if ((_sessionService?.canViewGlobalStock == true) && (storeId == null || storeId.isEmpty)) {
+      throw Exception('Magasin de vente non sélectionné');
+    }
 
     if (userId == null || storeId == null) {
       throw Exception('Utilisateur non connecté');
@@ -202,18 +319,139 @@ class PosService extends ChangeNotifier {
     // SUPPRESSION: La mise à jour du stock doit se faire APRÈS confirmation de la vente
     // Pas avant pour éviter les stocks négatifs en cas d'échec
 
-    if (markAsPending) {
-      // FACTURE EN ATTENTE: Ne pas décrémenter le stock, créer facture pending
-      debugPrint('⏳ PosService: Création facture en attente');
-      return await _checkoutAsPending(userId, storeId, paymentMethod);
-    } else {
-      // VENTE NORMALE: Décrémenter stock et créer facture payée
-      if (isOnline) {
-        return await _checkoutOnline(userId, storeId, paymentMethod);
-      } else {
-        return await _checkoutOffline(userId, storeId, paymentMethod);
+    // CRÉATION DE LA COMMANDE HORS-LIGNE D'ABORD (toujours)
+    final localOrderId = const Uuid().v4();
+
+    final order = OrderModel(
+      id: localOrderId,
+      localId: localOrderId,
+      type: 'sale',
+      storeId: storeId,
+      totalAmount: total,
+      status: markAsPending ? 'pending' : 'paid',
+      createdAt: DateTime.now(),
+      isSynced: false, // Pas encore synchronisée
+    );
+
+    // Sauvegarder la commande dans Hive immédiatement
+    try {
+      await _ordersRepository.put(
+        localOrderId,
+        OrderHiveModel.fromOrderModel(
+          localOrderId,
+          order,
+          fromFirestore: false,
+        ),
+      );
+      debugPrint(
+        '📦 PosService: Commande $localOrderId créée localement - $total CFA',
+      );
+    } catch (e) {
+      debugPrint('❌ PosService: Échec création commande locale: $e');
+      throw Exception('Impossible de créer la commande localement: $e');
+    }
+
+    // MISE À JOUR DU STOCK (seulement pour les ventes confirmées)
+    // Pour les ventes en attente, le stock n'est décrémenté que lors de la reprise de la facture
+    if (!markAsPending) {
+      for (final cartItem in _cartItems) {
+        await _updateLocalStockOptimistically(
+          cartItem.product.id,
+          cartItem.quantity,
+        );
       }
     }
+
+    // LANCER LA SYNCHRONISATION EN ARRIÈRE-PLAN (sans await)
+    if (isOnline) {
+      // Pour les ventes online, synchroniser immédiatement en arrière-plan
+      _syncOrderInBackground(order, paymentMethod);
+    }
+    // Pour les ventes offline, la synchronisation se fera quand la connexion reviendra
+
+    return true; // Retourner immédiatement après la création locale
+  }
+
+  Future<bool> checkoutAsDebt({
+    required String clientName,
+    required String clientType,
+    String paymentMethod = 'Cash',
+  }) async {
+    if (_debtService == null) {
+      throw Exception('Service de dettes non initialisé');
+    }
+
+    if (_cartItems.isEmpty) {
+      throw Exception('Le panier est vide');
+    }
+
+    final userId = _sessionService!.currentUserId;
+    final storeIdCandidate = _getEffectiveSaleStoreId();
+    final resolvedStoreId = await _resolveStoreIdSafe(storeIdCandidate);
+    final storeId = resolvedStoreId.isNotEmpty
+        ? resolvedStoreId
+        : (storeIdCandidate?.trim().isNotEmpty == true
+            ? storeIdCandidate!.trim()
+            : null);
+
+    if ((_sessionService?.canViewGlobalStock == true) && (storeId == null || storeId.isEmpty)) {
+      throw Exception('Magasin de vente non sélectionné');
+    }
+
+    if (userId == null || storeId == null) {
+      throw Exception('Utilisateur non connecté');
+    }
+
+    if (clientName.trim().isEmpty) {
+      throw Exception('Nom client requis');
+    }
+
+    // VÉRIFICATION STOCK AVANT DETTE (bloquer si insuffisant)
+    final stockValidation = await _validateCartStock();
+    if (!stockValidation.isValid) {
+      throw Exception(stockValidation.errorMessage);
+    }
+
+    // Créer commande locale en statut pending
+    final localOrderId = const Uuid().v4();
+    final order = OrderModel(
+      id: localOrderId,
+      localId: localOrderId,
+      type: 'sale',
+      storeId: storeId,
+      totalAmount: total,
+      status: 'pending',
+      createdAt: DateTime.now(),
+      isSynced: false,
+    );
+
+    await _ordersRepository.put(
+      localOrderId,
+      OrderHiveModel.fromOrderModel(
+        localOrderId,
+        order,
+        fromFirestore: false,
+      ),
+    );
+
+    // Créer dette (offline-first)
+    await _debtService!.createDebt(
+      orderId: localOrderId,
+      items: List<CartItem>.from(_cartItems),
+      totalAmount: total,
+      clientName: clientName,
+      clientType: clientType,
+    );
+
+    // La dette est créée, on vide le panier
+    clearCart();
+
+    // Sync de la commande en arrière-plan (si online)
+    if (isOnline) {
+      _syncOrderInBackground(order, paymentMethod);
+    }
+
+    return true;
   }
 
   /// Valide que tout le panier peut être vendu avec le stock disponible de manière sécurisée
@@ -270,316 +508,114 @@ class PosService extends ChangeNotifier {
     return _StockValidationResult(isValid: true);
   }
 
-  Future<bool> _checkoutOnline(
-    String userId,
-    String storeId,
+  /// SYNCHRONISATION EN ARRIÈRE-PLAN D'UNE COMMANDE
+  Future<void> _syncOrderInBackground(
+    OrderModel order,
     String paymentMethod,
   ) async {
-    final firestore = FirebaseFirestore.instance;
-    final batch = firestore.batch();
-
     try {
+      final firestore = FirebaseFirestore.instance;
+      final batch = firestore.batch();
+
+      // Créer la vente dans Firestore
       final saleId = firestore.collection('sales').doc().id;
       await _stockMovementEngine!.processSale(
         saleId: saleId,
-        storeId: storeId,
-        userId: userId,
-        totalAmount: total,
+        storeId: order.storeId,
+        userId: _sessionService!.currentUserId!,
+        totalAmount: order.totalAmount,
         itemCount: itemCount,
-        createdAt: DateTime.now(),
+        createdAt: order.createdAt,
         cartItems: _cartItems,
         batch: batch,
       );
 
-      // 4. Commiter le batch de manière atomique
+      // Créer la commande dans Firestore
+      final orderRef = firestore.collection('orders').doc();
+      batch.set(orderRef, order.toFirestore());
+
+      // Créer la facture automatiquement
+      try {
+        final invoiceData = {
+          'orderId': orderRef.id,
+          'storeId': order.storeId,
+          'totalAmount': order.totalAmount,
+          'paymentMethod': paymentMethod.toLowerCase(),
+          'status': order.status,
+          'createdAt': FieldValue.serverTimestamp(),
+        };
+        final invoiceRef = firestore.collection('invoices').doc();
+        batch.set(invoiceRef, invoiceData);
+      } catch (e) {
+        debugPrint(
+          '⚠️ PosService: Erreur création facture en arrière-plan: $e',
+        );
+        // Continuer même si la facture échoue
+      }
+
+      // Commiter le batch
       await batch.commit();
 
-      // 5. Créer automatiquement une commande associée
-      final orderId = await _orderService!.createOrder(
-        type: 'sale',
-        storeId: storeId,
-        totalAmount: total,
-        status: 'paid', // La commande est payée immédiatement
+      // METTRE À JOUR LA COMMANDE LOCALE COMME SYNCHRONISÉE
+      final syncedOrder = order.copyWith(
+        firestoreId: orderRef.id,
+        isSynced: true,
+      );
+      await _ordersRepository.put(
+        order.localId!,
+        OrderHiveModel.fromOrderModel(
+          order.localId!,
+          syncedOrder,
+          fromFirestore: true,
+        ),
       );
 
-      // 6. Récupérer la commande créée pour générer la facture
-      final order = await _orderService!.getOrderById(orderId);
-      if (order != null) {
-        debugPrint(
-          '📄 Commande récupérée: ${order.id}, montant: ${order.totalAmount}, storeId: ${order.storeId}',
-        );
-        try {
-          // Créer automatiquement la facture associée
-          final invoiceId = await _invoiceService!.createInvoiceFromOrder(
-            order,
-            paymentMethod: paymentMethod
-                .toLowerCase(), // Utiliser la méthode de paiement sélectionnée
-            status: 'paid', // Facture payée immédiatement
-          );
-          debugPrint(
-            '✅ Facture créée automatiquement: $invoiceId pour la commande: $orderId',
-          );
-        } catch (e) {
-          debugPrint('❌ Erreur lors de la création de la facture: $e');
-          // Ne pas échouer la vente si la facture échoue
-        }
-      } else {
-        debugPrint('⚠️ Commande non trouvée après création: $orderId');
-      }
-
-      // 7. METTRE À JOUR LES STOCKS APRÈS LA CRÉATION DE LA COMMANDE
-      // Boucler sur chaque article du panier et mettre à jour le stock dans Firestore ET Hive
       debugPrint(
-        '🔄 PosService: Mise à jour des stocks après vente pour ${_cartItems.length} articles',
+        '☁️ PosService: Commande ${order.localId} synchronisée avec succès - Firestore ID: ${orderRef.id}',
       );
-      for (final cartItem in _cartItems) {
-        try {
-          final productId = cartItem.product.id;
-          final soldQuantity = cartItem.quantity;
-
-          // Calculer la nouvelle quantité (stock actuel - quantité vendue)
-          final currentStock = await _productsRepo.get(productId);
-          if (currentStock == null) {
-            debugPrint(
-              '⚠️ PosService: Produit $productId non trouvé en local pour mise à jour stock',
-            );
-            continue;
-          }
-
-          final newQuantity = currentStock.quantity - soldQuantity;
-          if (newQuantity < 0) {
-            debugPrint(
-              '⚠️ PosService: Stock négatif détecté pour ${currentStock.name}: $newQuantity',
-            );
-          }
-
-          // Mettre à jour le stock dans ProductService (Firestore + Hive)
-          await _productService!.updateProductStock(productId, newQuantity);
-
-          debugPrint(
-            '✅ PosService: Stock mis à jour pour ${currentStock.name}: ${currentStock.quantity} → $newQuantity',
-          );
-        } catch (e) {
-          debugPrint(
-            '❌ PosService: Erreur mise à jour stock pour ${cartItem.product.name}: $e',
-          );
-          // Continuer avec les autres articles même si un échoue
-        }
-      }
-
-      // 8. Vider le panier local
-      clearCart();
-
-      return true;
     } catch (e) {
-      throw Exception('Erreur lors de l\'encaissement: $e');
-    }
-  }
-
-  /// Créer une facture en attente (sans décrémenter le stock)
-  Future<bool> _checkoutAsPending(
-    String userId,
-    String storeId,
-    String paymentMethod,
-  ) async {
-    try {
-      debugPrint('⏳ PosService: Début création facture en attente');
-
-      // 1. Créer la commande (type 'pending_sale')
-      final orderId = await _orderService!.createOrder(
-        type: 'pending_sale',
-        storeId: storeId,
-        totalAmount: total,
-        status: 'pending', // Commande en attente
-      );
-
-      // 2. Récupérer la commande créée
-      final order = await _orderService!.getOrderById(orderId);
-      if (order == null) {
-        debugPrint(
-          '⚠️ PosService: Commande non trouvée après création: $orderId',
-        );
-        throw Exception('Erreur lors de la création de la commande');
-      }
-
-      debugPrint('📄 PosService: Commande en attente créée: ${order.id}');
-
-      // 3. Créer la facture en attente (PAS PAYÉE)
-      try {
-        final invoiceId = await _invoiceService!.createInvoiceFromOrder(
-          order,
-          paymentMethod: paymentMethod,
-          status: 'pending', // FACTURE EN ATTENTE
-        );
-        debugPrint('✅ PosService: Facture en attente créée: $invoiceId');
-      } catch (e) {
-        debugPrint('❌ PosService: Erreur création facture en attente: $e');
-        // Ne pas échouer la commande si la facture échoue
-      }
-
-      // 4. IMPORTANT: NE PAS décrémenter le stock pour les factures en attente
-      debugPrint('⚠️ PosService: Stock NON décrémenté (facture en attente)');
-
-      // 5. Vider le panier local
-      clearCart();
-
-      debugPrint('✅ PosService: Facture en attente créée avec succès');
-      return true;
-    } catch (e) {
-      debugPrint('❌ PosService: Erreur création facture en attente: $e');
-      throw Exception('Erreur lors de la mise en attente: $e');
-    }
-  }
-
-  Future<bool> _checkoutOffline(
-    String userId,
-    String storeId,
-    String paymentMethod,
-  ) async {
-    try {
-      // Créer la vente en attente
-      final pendingSale = PendingSale(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        items: List.from(_cartItems), // Copie des items
-        totalAmount: total,
-        itemCount: itemCount,
-        createdAt: DateTime.now(),
-        userId: userId,
-        storeId: storeId,
-        paymentMethod: paymentMethod,
-      );
-
-      // Sauvegarder de manière sécurisée avec le repository
-      final success = await _pendingSalesRepo.put(pendingSale.id, pendingSale);
-      if (!success) {
-        throw Exception('Échec sauvegarde vente offline');
-      }
-
-      // Créer automatiquement une commande offline
-      await _orderService!.createOrder(
-        type: 'sale',
-        storeId: storeId,
-        totalAmount: total,
-      );
-
-      // METTRE À JOUR LES STOCKS APRÈS LA CRÉATION DE LA COMMANDE OFFLINE
-      // Boucler sur chaque article du panier et mettre à jour le stock dans Firestore ET Hive
       debugPrint(
-        '🔄 PosService: Mise à jour des stocks après vente offline pour ${_cartItems.length} articles',
+        '❌ PosService: Échec synchronisation arrière-plan pour commande ${order.localId}: $e',
       );
-      for (final cartItem in _cartItems) {
-        try {
-          final productId = cartItem.product.id;
-          final soldQuantity = cartItem.quantity;
-
-          // Calculer la nouvelle quantité (stock actuel - quantité vendue)
-          final currentStock = await _productsRepo.get(productId);
-          if (currentStock == null) {
-            debugPrint(
-              '⚠️ PosService: Produit $productId non trouvé en local pour mise à jour stock',
-            );
-            continue;
-          }
-
-          final newQuantity = currentStock.quantity - soldQuantity;
-          if (newQuantity < 0) {
-            debugPrint(
-              '⚠️ PosService: Stock négatif détecté pour ${currentStock.name}: $newQuantity',
-            );
-          }
-
-          // Mettre à jour le stock dans ProductService (Firestore + Hive)
-          await _productService!.updateProductStock(productId, newQuantity);
-
-          debugPrint(
-            '✅ PosService: Stock mis à jour pour ${currentStock.name}: ${currentStock.quantity} → $newQuantity',
-          );
-        } catch (e) {
-          debugPrint(
-            '❌ PosService: Erreur mise à jour stock pour ${cartItem.product.name}: $e',
-          );
-          // Continuer avec les autres articles même si un échoue
-        }
-      }
-
-      // Vider le panier local
-      clearCart();
-
-      debugPrint('Vente sauvegardée en mode offline: ${pendingSale.id}');
-      return true;
-    } catch (e) {
-      throw Exception('Erreur lors de la sauvegarde offline: $e');
+      // La commande reste non synchronisée dans Hive, sera retentée plus tard
     }
   }
 
   /// Récupère le stock disponible d'un produit de manière sécurisée
   /// Utilise le repository sécurisé au lieu d'accès direct
   Future<int> _getAvailableStock(String productId) async {
+    final storeId = _getEffectiveSaleStoreId();
+    if (storeId == null || storeId.isEmpty) return 0;
+
+    // New model (preferred): Inventory
+    try {
+      final inv = _inventoryService;
+      if (inv != null) {
+        final availableStock = await inv.getAvailableStock(
+          productId: productId,
+          storeId: storeId,
+        );
+        return availableStock;
+      }
+    } catch (e) {
+      debugPrint(
+        '⚠️ PosService: Erreur InventoryService stock pour $productId: $e',
+      );
+    }
+
+    // Legacy fallback
     try {
       final product = await _productsRepo.get(productId);
       if (product == null) {
         debugPrint('⚠️ PosService: Produit $productId non trouvé dans Hive');
         return 0;
       }
-
-      final availableStock = product.quantity;
-      debugPrint(
-        '📦 PosService: Stock disponible pour $productId (${product.name}): $availableStock',
-      );
-      return availableStock;
+      return product.quantity;
     } catch (e) {
       debugPrint(
-        '❌ PosService: Erreur lors de la récupération du stock pour $productId: $e',
+        '❌ PosService: Erreur lors de la récupération du stock legacy pour $productId: $e',
       );
       return 0;
-    }
-  }
-
-  /// Décrémente le stock localement pour l'optimistic UI avec sécurité maximale
-  /// Utilise les repositories sécurisés au lieu d'accès direct aux boxes
-  Future<void> _decrementLocalStock() async {
-    debugPrint(
-      '🔄 PosService: Début décrémentation stock pour ${_cartItems.length} produits',
-    );
-
-    for (final cartItem in _cartItems) {
-      final productId = cartItem.product.id;
-      final requestedQuantity = cartItem.quantity;
-
-      try {
-        // Récupérer le produit de manière sécurisée
-        final localProduct = await _productsRepo.get(productId);
-
-        if (localProduct == null) {
-          throw Exception('Produit $productId non trouvé en local');
-        }
-
-        // APPLIQUER LE MOUVEMENT DE STOCK VIA StockMovementEngine (SEULE SOURCE AUTORISÉE)
-        final movementSuccess = await _stockMovementEngine!.applyStockMovement(
-          productId: productId,
-          storeId: _sessionService!.currentUserStoreId!,
-          type: StockMovementType.exit,
-          quantity: requestedQuantity,
-          createdBy: _sessionService!.currentUserId!,
-          comment: 'Vente hors ligne',
-        );
-
-        if (!movementSuccess) {
-          throw Exception(
-            'Échec application mouvement de stock pour le produit $productId',
-          );
-        }
-
-        debugPrint(
-          '✅ PosService: Mouvement de stock appliqué pour ${localProduct.name}',
-        );
-      } catch (e) {
-        debugPrint(
-          '❌ PosService: Erreur décrémentation stock pour $productId: $e',
-        );
-        // Re-throw pour annuler toute la transaction
-        rethrow;
-      }
     }
   }
 
@@ -592,8 +628,16 @@ class PosService extends ChangeNotifier {
     try {
       debugPrint('🔄 PosService: Reprise facture en attente: $invoiceId');
 
+      if (_cartItems.isEmpty) {
+        throw Exception('Le panier est vide');
+      }
+
       final userId = _sessionService!.currentUserId;
-      final storeId = _sessionService!.currentUserStoreId;
+      final storeId = _getEffectiveSaleStoreId();
+
+      if ((_sessionService?.canViewGlobalStock == true) && (storeId == null || storeId.isEmpty)) {
+        throw Exception('Magasin de vente non sélectionné');
+      }
 
       if (userId == null || storeId == null) {
         throw Exception('Utilisateur non connecté');
@@ -691,7 +735,7 @@ class PosService extends ChangeNotifier {
       double total = 0.0;
       for (var doc in querySnapshot.docs) {
         final data = doc.data();
-        total += SafeCast.toDoubleDefault(data['totalAmount'], 0.0);
+        total += (data['totalAmount'] is num) ? (data['totalAmount'] as num).toDouble() : 0.0;
       }
 
       return total;
@@ -732,45 +776,102 @@ class PosService extends ChangeNotifier {
   /// Met à jour le stock local de manière optimiste (UI instantanée)
   /// Appelé au début du checkout pour refléter immédiatement la baisse de stock
   /// VALIDATION RENFORCÉE: Empêche TOUS les stocks négatifs
+  /// MODE EMBARQUÉ: Utilise le stock embarqué si disponible
   Future<void> _updateLocalStockOptimistically(
     String productId,
     int quantitySold,
   ) async {
     try {
-      final existingProduct = await _productsRepo.get(productId);
-      if (existingProduct != null) {
-        final currentStock = existingProduct.quantity;
-        final newQuantity = currentStock - quantitySold;
+      // VÉRIFIER D'ABORD LE STOCK EMBARQUÉ (priorité)
+      final userId = _sessionService!.currentUserId;
+      if (userId != null && _embeddedStockService != null) {
+        final embeddedStock = await _embeddedStockService!.embeddedStockRepo
+            .getActiveByProduct(productId, userId);
 
-        // VALIDATION ABSOLUE: Interdire tout passage en négatif
-        if (newQuantity < 0) {
+        if (embeddedStock != null) {
           debugPrint(
-            '🚫 PosService: BLOQUÉ - Stock deviendrait négatif pour ${existingProduct.name} '
-            '(${currentStock} - ${quantitySold} = ${newQuantity}). Vente annulée.',
+            '🚚 PosService: Mode embarqué détecté pour ${embeddedStock.productName}',
           );
-          throw Exception(
-            'Stock insuffisant pour ${existingProduct.name}. '
-            'Disponible: $currentStock, Demandé: $quantitySold',
+
+          // Vérifier si le stock embarqué est suffisant
+          if (embeddedStock.currentQty < quantitySold) {
+            throw Exception(
+              'Stock embarqué insuffisant pour ${embeddedStock.productName}. '
+              'Disponible: ${embeddedStock.currentQty}, Demandé: $quantitySold',
+            );
+          }
+
+          // Décrémenter le stock embarqué
+          final newEmbeddedQty = embeddedStock.currentQty - quantitySold;
+          final updatedEmbeddedStock = embeddedStock.copyWith(
+            currentQty: newEmbeddedQty,
+          );
+          await _embeddedStockService!.embeddedStockRepo.put(
+            embeddedStock.id,
+            updatedEmbeddedStock,
+          );
+
+          debugPrint(
+            '🚚 PosService: Stock embarqué mis à jour - ${embeddedStock.productName}: '
+            '${embeddedStock.currentQty} → $newEmbeddedQty ✅',
+          );
+
+          // Mettre à jour le stock embarqué dans Firestore si connecté
+          if (_connectivityService!.isOnline) {
+            try {
+              await _embeddedStockService!.firestore
+                  .collection('embedded_stock')
+                  .doc(embeddedStock.id)
+                  .update({'currentQty': newEmbeddedQty});
+            } catch (e) {
+              debugPrint(
+                '⚠️ PosService: Erreur sync stock embarqué Firestore: $e',
+              );
+            }
+          }
+
+          return; // Sortie précoce - stock embarqué utilisé
+        }
+      }
+
+      // MODE NORMAL: Utiliser le stock général
+      debugPrint('🏪 PosService: Mode normal - utilisation stock général');
+
+      final storeId = _getEffectiveSaleStoreId();
+      if (storeId == null || storeId.isEmpty) {
+        throw Exception('Magasin non défini');
+      }
+
+      final currentStock = await _getAvailableStock(productId);
+      final newQuantity = currentStock - quantitySold;
+      if (newQuantity < 0) {
+        throw Exception(
+          'Stock insuffisant. Disponible: $currentStock, Demandé: $quantitySold',
+        );
+      }
+
+      // Preferred: update Inventory
+      try {
+        final inv = _inventoryService;
+        if (inv != null) {
+          await inv.upsertInventory(
+            productId: productId,
+            storeId: storeId,
+            quantity: newQuantity,
           );
         }
+      } catch (e) {
+        debugPrint('⚠️ PosService: Erreur mise à jour inventory: $e');
+      }
 
-        // Mise à jour seulement si le stock reste positif ou nul
+      // Legacy compatibility: keep Product.quantity updated until full migration
+      final existingProduct = await _productsRepo.get(productId);
+      if (existingProduct != null) {
         final updatedProduct = existingProduct.copyWith(quantity: newQuantity);
         await _productsRepo.put(productId, updatedProduct);
-        debugPrint(
-          '📦 PosService: Stock local mis à jour - ${existingProduct.name}: '
-          '${existingProduct.quantity} → $newQuantity ✅',
-        );
-      } else {
-        debugPrint(
-          '❌ PosService: Produit $productId non trouvé pour mise à jour stock',
-        );
-        throw Exception('Produit non trouvé: $productId');
       }
     } catch (e) {
-      debugPrint(
-        '❌ PosService: Erreur mise à jour stock local pour $productId: $e',
-      );
+      debugPrint('❌ PosService: Erreur mise à jour stock pour $productId: $e');
       rethrow; // Re-throw pour annuler la vente
     }
   }

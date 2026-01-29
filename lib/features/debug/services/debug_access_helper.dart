@@ -73,6 +73,8 @@ class DebugAccessHelper {
           );
         }
       },
+      requiredTaps: 5,
+      timeWindow: const Duration(seconds: 3),
       child: child,
     );
   }

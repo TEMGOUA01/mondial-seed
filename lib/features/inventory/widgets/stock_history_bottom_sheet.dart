@@ -16,7 +16,7 @@ class StockHistoryBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final _productService = context.read<ProductService>(); // Injecté via Provider
+    final productService = context.read<ProductService>(); // Injecté via Provider
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
       minChildSize: 0.4,
@@ -38,7 +38,7 @@ class StockHistoryBottomSheet extends StatelessWidget {
               const SizedBox(height: AppTheme.spacingL),
               Expanded(
                 child: StreamBuilder<List<StockMovement>>(
-                  stream: _productService.getStockMovementsByProduct(product.id),
+                  stream: productService.getStockMovementsByProduct(product.id),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
@@ -60,19 +60,33 @@ class StockHistoryBottomSheet extends StatelessWidget {
                         final String formattedDate = DateFormat('dd/MM/yyyy HH:mm').format(movement.createdAt);
                         String typeText;
                         Color typeColor;
+                        IconData typeIcon;
 
                         switch (movement.type) {
                           case StockMovementType.entry:
                             typeText = 'Entrée';
                             typeColor = Colors.green;
+                            typeIcon = Icons.arrow_downward;
                             break;
                           case StockMovementType.exit:
                             typeText = 'Sortie';
                             typeColor = Colors.red;
+                            typeIcon = Icons.arrow_upward;
                             break;
                           case StockMovementType.adjustment:
                             typeText = 'Ajustement';
                             typeColor = Colors.blue;
+                            typeIcon = Icons.tune;
+                            break;
+                          case StockMovementType.transfer:
+                            typeText = 'Transfert';
+                            typeColor = Colors.orange;
+                            typeIcon = Icons.swap_horiz;
+                            break;
+                          case StockMovementType.consignmentOut:
+                            typeText = 'Dépôt-vente';
+                            typeColor = Colors.deepOrange;
+                            typeIcon = Icons.local_shipping;
                             break;
                         }
 
@@ -84,9 +98,18 @@ class StockHistoryBottomSheet extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Type: $typeText (${movement.quantity} unités)',
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: typeColor),
+                                Row(
+                                  children: [
+                                    Icon(typeIcon, color: typeColor, size: 18),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Type: $typeText (${movement.quantity} unités)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: typeColor,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: AppTheme.spacingS),
                                 Text('Avant: ${movement.previousQuantity} → Après: ${movement.newQuantity}'),

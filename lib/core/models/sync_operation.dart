@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 
 /// Adapter personnalisé pour SyncOperation qui gère les données corrompues/null
@@ -45,7 +46,7 @@ class SyncOperationAdapter extends TypeAdapter<SyncOperation> {
         operationId: fields[11] as String?,
       );
     } catch (e) {
-      print('⚠️ SyncOperationAdapter: Erreur de désérialisation, création d\'opération vide: $e');
+      debugPrint('⚠️ SyncOperationAdapter: Erreur de désérialisation, création d\'opération vide: $e');
       return SyncOperation(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         type: SyncOperationType.sale,

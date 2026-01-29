@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../../../features/dashboard/repositories/dashboard_local_repository.dart';
+import '../../../core/services/connectivity_service.dart';
+import '../../../core/services/session_service.dart';
 import '../../../core/storage/hive_repositories.dart'; // NOUVELLE COUCHE SÉCURISÉE
 import '../../../core/storage/hive_safe_wrapper.dart'
     as hive_safe; // WRAPPER SÉCURISÉ
@@ -10,7 +12,7 @@ import '../../../core/utils/safe_cast.dart'
     as safe_cast; // <-- Alias pour éviter le conflit
 import '../models/product.dart';
 import '../models/stock_movement.dart'; // Import du modèle StockMovement
-import 'stock_movement_engine.dart';
+import '../../stores/models/store.dart';
 
 /// SÉCURITÉ WINDOWS HIVE - MESURES IMPLÉMENTÉES:
 /// ==============================================
@@ -41,17 +43,276 @@ import 'stock_movement_engine.dart';
 class ProductService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final DashboardLocalRepository _dashboardRepository;
-  StockMovementEngine? _stockMovementEngine;
+  final ConnectivityService _connectivityService;
+  final SessionService _sessionService;
 
   // REPOSITORY SÉCURISÉ au lieu d'accès direct à la box
   final ProductsRepository _productsRepo = HiveRepositoryProvider.products;
+  final StoresRepository _storesRepo = HiveRepositoryProvider.stores;
 
-  ProductService({required DashboardLocalRepository dashboardRepository})
-    : _dashboardRepository = dashboardRepository;
+  final Map<String, String> _resolvedStoreIdCache = <String, String>{};
 
-  /// Injecte le StockMovementEngine après la création pour éviter les dépendances circulaires
-  void setStockMovementEngine(StockMovementEngine engine) {
-    _stockMovementEngine = engine;
+  static const bool _verboseLogs = false;
+
+  ProductService({
+    required DashboardLocalRepository dashboardRepository,
+    required ConnectivityService connectivityService,
+    required SessionService sessionService,
+  })  : _dashboardRepository = dashboardRepository,
+        _connectivityService = connectivityService,
+        _sessionService = sessionService;
+
+  Future<String> resolveStoreId(String storeIdOrAlias) async {
+    return _resolveStoreId(storeIdOrAlias);
+  }
+
+  String _lastSyncKey(String storeId) => 'products_last_sync_$storeId';
+
+  String _lastSyncResultKey(String storeId) => 'products_last_result_$storeId';
+
+  static const String _settingsSyncRootKey = 'sync';
+
+  bool _looksLikeUuid(String input) {
+    final s = input.trim();
+    final uuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    );
+    return uuid.hasMatch(s);
+  }
+
+  String? _extractLegacyStoreId(Map<String, dynamic> data) {
+    final candidates = <String>[
+      'legacyId',
+      'legacyStoreId',
+      'uuid',
+      'storeUuid',
+      'storeUUID',
+      'externalId',
+      'externalStoreId',
+      'oldId',
+    ];
+    for (final key in candidates) {
+      final v = safe_cast.SafeCast.toStringValue(data[key])?.trim();
+      if (v != null && v.isNotEmpty && _looksLikeUuid(v)) {
+        return v;
+      }
+    }
+    return null;
+  }
+
+  Future<String> _resolveStoreId(String storeIdOrAlias) async {
+    final raw = storeIdOrAlias.trim();
+    if (raw.isEmpty) return raw;
+
+    // Si on reçoit un UUID legacy, essayer de retrouver le store Firestore (docId)
+    // qui correspond à cet identifiant, pour rester cohérent avec products.storeId.
+    if (_looksLikeUuid(raw)) {
+      final cached = _resolvedStoreIdCache[raw.toLowerCase()];
+      if (cached != null && cached.isNotEmpty) {
+        return cached;
+      }
+
+      try {
+        if (!_storesRepo.isReady) {
+          await _storesRepo.initialize();
+        }
+        if (_storesRepo.isReady) {
+          final localStores = await _storesRepo.getAll();
+          final match = localStores.where((s) {
+            final id = s.id.trim().toLowerCase();
+            final q = raw.toLowerCase();
+            return id == q;
+          }).toList();
+          if (match.isNotEmpty) {
+            _resolvedStoreIdCache[raw.toLowerCase()] = match.first.id;
+            return match.first.id;
+          }
+        }
+      } catch (_) {
+        // ignore
+      }
+
+      if (_connectivityService.isOnline) {
+        try {
+          final snap = await _firestore.collection('stores').limit(200).get();
+          for (final doc in snap.docs) {
+            final legacy = _extractLegacyStoreId(doc.data());
+            if (legacy != null && legacy.trim().toLowerCase() == raw.toLowerCase()) {
+              _resolvedStoreIdCache[raw.toLowerCase()] = doc.id;
+              return doc.id;
+            }
+          }
+        } catch (_) {
+          // ignore
+        }
+      }
+
+      return raw;
+    }
+
+    final cached = _resolvedStoreIdCache[raw.toLowerCase()];
+    if (cached != null && cached.isNotEmpty) {
+      return cached;
+    }
+
+    try {
+      if (!_storesRepo.isReady) {
+        await _storesRepo.initialize();
+      }
+      if (_storesRepo.isReady) {
+        final localStores = await _storesRepo.getAll();
+        final match = localStores.where((s) {
+          final name = s.name.trim().toLowerCase();
+          final id = s.id.trim().toLowerCase();
+          final q = raw.toLowerCase();
+          return name == q || id == q;
+        }).toList();
+        if (match.isNotEmpty) {
+          final resolved = match.first.id;
+          _resolvedStoreIdCache[raw.toLowerCase()] = resolved;
+          return resolved;
+        }
+      }
+    } catch (_) {
+      // ignore
+    }
+
+    if (!_connectivityService.isOnline) {
+      return raw;
+    }
+
+    try {
+      final byId = await _firestore.collection('stores').doc(raw).get();
+      if (byId.exists) {
+        final resolved = byId.id;
+        _resolvedStoreIdCache[raw.toLowerCase()] = resolved;
+        return resolved;
+      }
+    } catch (_) {
+      // ignore
+    }
+
+    try {
+      final bySlug = await _firestore
+          .collection('stores')
+          .where('slug', isEqualTo: raw)
+          .limit(1)
+          .get();
+      if (bySlug.docs.isNotEmpty) {
+        final resolved = bySlug.docs.first.id;
+        _resolvedStoreIdCache[raw.toLowerCase()] = resolved;
+        return resolved;
+      }
+    } catch (_) {
+      // ignore
+    }
+
+    try {
+      final snap = await _firestore
+          .collection('stores')
+          .where('name', isEqualTo: raw)
+          .limit(1)
+          .get();
+      if (snap.docs.isNotEmpty) {
+        final doc = snap.docs.first;
+        final resolved = doc.id;
+        _resolvedStoreIdCache[raw.toLowerCase()] = resolved;
+        try {
+          if (!_storesRepo.isReady) {
+            await _storesRepo.initialize();
+          }
+          if (_storesRepo.isReady) {
+            // Cache the store locally for offline use
+            final store = Store.fromFirestore(doc.data(), doc.id);
+            await _storesRepo.put(doc.id, store);
+          }
+        } catch (_) {
+          // ignore
+        }
+        return resolved;
+      }
+    } catch (_) {
+      // ignore
+    }
+
+    try {
+      final snap = await _firestore.collection('stores').limit(100).get();
+      final q = raw.toLowerCase();
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        final name = safe_cast.SafeCast.toStringValue(data['name'])
+            ?.trim()
+            .toLowerCase();
+        final slug = safe_cast.SafeCast.toStringValue(data['slug'])
+            ?.trim()
+            .toLowerCase();
+        final id = doc.id.trim().toLowerCase();
+        if (id == q || name == q || slug == q) {
+          _resolvedStoreIdCache[raw.toLowerCase()] = doc.id;
+          return doc.id;
+        }
+      }
+    } catch (_) {
+      // ignore
+    }
+
+    return raw;
+  }
+
+  Future<DateTime?> _getLastSyncTime(String storeId) async {
+    try {
+      final settingsRepo = HiveRepositoryProvider.settings;
+      // settings box values are Map<String,dynamic>, so we store lastSync as a nested primitive.
+      // schema: settings['sync'][products_last_sync_<storeId>] = <epochMs>
+      // (GenericRepository handles the nested map safely)
+      final raw = await settingsRepo.getNested(
+        _settingsSyncRootKey,
+        _lastSyncKey(storeId),
+      );
+      if (raw is int) {
+        return DateTime.fromMillisecondsSinceEpoch(raw);
+      }
+      if (raw is String) {
+        return DateTime.tryParse(raw);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _setLastSyncTime(String storeId, DateTime ts) async {
+    try {
+      final settingsRepo = HiveRepositoryProvider.settings;
+      await settingsRepo.saveNested(
+        _settingsSyncRootKey,
+        _lastSyncKey(storeId),
+        ts.millisecondsSinceEpoch,
+      );
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  Future<void> _assertSkuUniqueGlobal({
+    required String sku,
+    String? excludeProductId,
+  }) async {
+    final normalized = sku.trim();
+    if (normalized.isEmpty) {
+      throw Exception('SKU requis');
+    }
+
+    final snap = await _firestore
+        .collection('products')
+        .where('sku', isEqualTo: normalized)
+        .limit(10)
+        .get();
+
+    final conflict = snap.docs.any((d) => d.id != excludeProductId);
+    if (conflict) {
+      throw Exception('SKU déjà utilisé dans l\'entreprise: $normalized');
+    }
   }
 
   /// Retourne un stream des produits depuis Hive (PAS de synchronisation automatique)
@@ -64,30 +325,81 @@ class ProductService {
       return Stream.value([]);
     }
 
-    if (!_productsRepo.isReady) {
-      debugPrint(
-        '⚠️ ProductService: Repository non prêt pour getProductsByStore',
-      );
-      return Stream.value([]);
-    }
+    return Stream.fromFuture(_resolveStoreId(storeId)).asyncExpand((resolvedStoreId) async* {
+      if (resolvedStoreId.isEmpty) {
+        yield const <Product>[];
+        return;
+      }
 
-    debugPrint('📡 ProductService: Création stream pour storeId: $storeId');
+      // S'assurer que le repository est initialisé
+      if (!_productsRepo.isReady) {
+        debugPrint('🔄 ProductService: Repository pas prêt, initialisation...');
+        yield await _initializeAndGetProducts(resolvedStoreId);
+      } else {
+        // Émettre immédiatement les données existantes
+        yield await getProductsForPrinting(resolvedStoreId);
+      }
 
-    // Créer un stream qui émet immédiatement puis à chaque changement
-    return Stream.fromFuture(_getProductsAndEmit(storeId)).asyncExpand((_) {
-      return _productsRepo.watch().asyncMap(
-        (event) => _getProductsAndEmit(storeId),
-      );
+      // Puis émettre à chaque changement
+      yield* _productsRepo.watch().asyncMap((_) => getProductsForPrinting(resolvedStoreId));
     });
   }
 
-  Future<List<Product>> _getProductsAndEmit(String storeId) async {
+  /// Retourne un stream de tous les produits en local (tous magasins)
+  Stream<List<Product>> getAllProducts() {
+    if (!_productsRepo.isReady) {
+      return Stream.fromFuture(_initializeAndGetAllProducts());
+    }
+
+    return (() async* {
+      // Émettre immédiatement les données existantes
+      yield await _getAllProductsOnce();
+      // Puis émettre à chaque changement
+      yield* _productsRepo.watch().asyncMap((_) => _getAllProductsOnce());
+    })();
+  }
+
+  Future<List<Product>> _initializeAndGetAllProducts() async {
     try {
-      final products = await _productsRepo.getByStoreId(storeId);
+      await _productsRepo.initialize();
+      return _getAllProductsOnce();
+    } catch (_) {
+      return <Product>[];
+    }
+  }
+
+  Future<List<Product>> _getAllProductsOnce() async {
+    final products = await _productsRepo.getAll();
+    products.sort((a, b) => a.name.compareTo(b.name));
+    return products;
+  }
+
+  Future<List<Product>> _initializeAndGetProducts(String storeId) async {
+    try {
+      await _productsRepo.initialize();
+      if (!_productsRepo.isReady) {
+        debugPrint('❌ ProductService: Échec de l\'initialisation du repository');
+        return <Product>[];
+      }
+      debugPrint('✅ ProductService: Repository initialisé avec succès');
+      return await getProductsForPrinting(storeId);
+    } catch (e) {
+      debugPrint('❌ ProductService: Erreur lors de l\'initialisation: $e');
+      return <Product>[];
+    }
+  }
+
+  /// Récupère tous les produits d'un magasin (utilisé pour l'impression)
+  Future<List<Product>> getProductsForPrinting(String storeId) async {
+    try {
+      final resolvedStoreId = await _resolveStoreId(storeId);
+      final products = await _productsRepo.getByStoreId(resolvedStoreId);
       products.sort((a, b) => a.name.compareTo(b.name));
-      debugPrint(
-        '📦 ProductService: Émission de ${products.length} produits pour $storeId',
-      );
+      if (_verboseLogs) {
+        debugPrint(
+          '📦 ProductService: Émission de ${products.length} produits pour $resolvedStoreId',
+        );
+      }
       return products;
     } catch (e) {
       debugPrint('❌ ProductService: Erreur récupération produits: $e');
@@ -99,33 +411,99 @@ class ProductService {
   /// ❌ PAS de side effects automatiques
   /// ❌ PAS de recalcul dashboard
   /// ✅ Juste synchroniser les produits
-  Future<void> syncProductsOnce(String storeId) async {
+  Future<void> syncProductsOnce(String storeId, {bool forceFullSync = false}) async {
     if (storeId.isEmpty) {
       debugPrint('⚠️ ProductService: syncProductsOnce ignorée (storeId vide)');
       return;
     }
 
-    if (!_productsRepo.isReady) {
+    final resolvedStoreId = await _resolveStoreId(storeId);
+    if (resolvedStoreId.isEmpty) {
+      return;
+    }
+
+    if (_verboseLogs) {
       debugPrint(
-        '⚠️ ProductService: syncProductsOnce appelée trop tôt - repo non prêt',
-      );
-      throw Exception(
-        'ProductService: Repository non initialisé. Attendez l\'initialisation complète de l\'app avant de synchroniser.',
+        '🔄 ProductService.syncProductsOnce: storeIdRaw="$storeId" resolved="$resolvedStoreId"',
       );
     }
 
+    if (!_productsRepo.isReady) {
+      // Local-first: ne pas crash l'UI si on appelle trop tôt
+      await _productsRepo.initialize();
+    }
+
+    if (!_productsRepo.isReady) {
+      debugPrint('⚠️ ProductService: syncProductsOnce ignorée (repo non prêt)');
+      return;
+    }
+
     try {
-      await _syncProductsFromFirebaseInternal(storeId);
-      debugPrint(
-        '✅ ProductService: syncProductsOnce terminée pour store $storeId',
-      );
+      final idsToSync = <String>{};
+
+      // Toujours synchroniser le storeId canonique (docId Firestore).
+      if (resolvedStoreId.isNotEmpty) {
+        idsToSync.add(resolvedStoreId);
+      }
+
+      // Si l'appelant a donné un alias (ex: "yassa"), le synchroniser aussi.
+      // Permet de récupérer les produits legacy dont products.storeId == alias.
+      final raw = storeId.trim();
+      if (raw.isNotEmpty) {
+        idsToSync.add(raw);
+      }
+
+      // Essayer d'extraire d'autres alias depuis le doc store (slug, name, legacy ids),
+      // car certains anciens produits utilisent ces valeurs dans products.storeId.
+      if (_connectivityService.isOnline && resolvedStoreId.isNotEmpty) {
+        try {
+          final storeDoc =
+              await _firestore.collection('stores').doc(resolvedStoreId).get();
+          final data = storeDoc.data();
+          if (data != null) {
+            final slug = safe_cast.SafeCast.toStringValue(data['slug'])?.trim();
+            if (slug != null && slug.isNotEmpty) {
+              idsToSync.add(slug);
+            }
+            final name = safe_cast.SafeCast.toStringValue(data['name'])?.trim();
+            if (name != null && name.isNotEmpty) {
+              idsToSync.add(name);
+              idsToSync.add(name.toLowerCase());
+            }
+
+            final legacy = _extractLegacyStoreId(data);
+            if (legacy != null && legacy.isNotEmpty) {
+              idsToSync.add(legacy);
+            }
+          }
+        } catch (_) {
+          // ignore
+        }
+      }
+
+      for (final id in idsToSync.where((e) => e.trim().isNotEmpty)) {
+        await _syncProductsFromFirebaseInternal(
+          id.trim(),
+          canonicalStoreId: resolvedStoreId,
+          forceFullSync: forceFullSync,
+        );
+      }
+      if (_verboseLogs) {
+        debugPrint(
+          '✅ ProductService: syncProductsOnce terminée pour store $resolvedStoreId',
+        );
+      }
     } catch (e) {
       debugPrint('❌ ProductService: Erreur syncProductsOnce: $e');
       rethrow;
     }
   }
 
-  Future<void> _syncProductsFromFirebaseInternal(String storeId) async {
+  Future<void> _syncProductsFromFirebaseInternal(
+    String storeId, {
+    String? canonicalStoreId,
+    bool forceFullSync = false,
+  }) async {
     if (!_productsRepo.isReady) {
       debugPrint(
         '⚠️ ProductService: Repository non prêt, synchronisation ignorée',
@@ -133,140 +511,188 @@ class ProductService {
       return;
     }
 
+    if (!_connectivityService.isOnline) {
+      if (_verboseLogs) {
+        debugPrint('📴 ProductService: Offline - sync produits ignorée');
+      }
+      return;
+    }
+
     try {
-      debugPrint(
-        '🔄 ProductService: Début synchronisation Firebase pour store $storeId',
-      );
-
-      final snapshot = await _firestore
-          .collection('products')
-          .where('storeId', isEqualTo: storeId)
-          .orderBy('name')
-          .withConverter<Product>(
-            fromFirestore: (snapshot, _) {
-              final data = snapshot.data();
-              if (data == null) {
-                debugPrint(
-                  '⚠️ ProductService: Document Firebase sans données: ${snapshot.id}',
-                );
-                return Product(
-                  id: snapshot.id,
-                  name: 'Produit inconnu',
-                  category: 'Inconnue',
-                  price: 0.0,
-                  quantity: 0,
-                  storeId: storeId,
-                );
-              }
-              return Product.fromFirestore(data, snapshot.id);
-            },
-            toFirestore: (product, _) => product.toFirestore(),
-          )
-          .get();
-
-      final firebaseProducts = snapshot.docs.map((doc) => doc.data()).toList();
-      debugPrint(
-        '📦 ProductService: ${firebaseProducts.length} produits récupérés depuis Firebase',
-      );
-
-      // Récupérer les produits existants depuis le repository
-      final existingProductsList = await _productsRepo.getByStoreId(storeId);
-      final existingProducts = Map<String, Product>.fromEntries(
-        existingProductsList.map((product) => MapEntry(product.id, product)),
-      );
-
-      debugPrint(
-        '📦 ProductService: ${existingProducts.length} produits existants dans Hive',
-      );
-
-      // Créer un set des IDs Firebase pour identifier les suppressions
-      final firebaseIds = firebaseProducts.map((p) => p.id).toSet();
-
-      // PHASE 1: Suppressions - SÉCURISÉ
-      final keysToDelete = existingProducts.keys
-          .where((id) => !firebaseIds.contains(id))
-          .toList();
-
-      if (keysToDelete.isNotEmpty) {
+      if (_verboseLogs) {
         debugPrint(
-          '🗑️ ProductService: Suppression de ${keysToDelete.length} produits obsolètes',
+          '🔄 ProductService: Début synchronisation Firebase (delta) pour store $storeId',
         );
-        for (final key in keysToDelete) {
-          try {
-            await _productsRepo.delete(key);
-            debugPrint('✅ ProductService: Produit supprimé: $key');
-          } catch (e) {
-            debugPrint('❌ ProductService: Erreur suppression produit $key: $e');
+      }
+
+      final lastSync = forceFullSync ? null : await _getLastSyncTime(storeId);
+
+      if (_verboseLogs) {
+        debugPrint(
+          '🧭 ProductService: Sync storeId="$storeId" lastSync=${lastSync?.toIso8601String()}',
+        );
+      }
+
+      // IMPORTANT: Les règles Firestore exigent le filtre storeId.
+      // Ne jamais faire de requête "products" sans where(storeId == ...).
+      // Delta sync idéal: where(storeId) + where(updatedAt > ...) + orderBy(updatedAt)
+      // mais cela demande un index composite. Si l'index manque, on fallback en mode safe:
+      // where(storeId) uniquement, puis filtrage updatedAt côté client.
+
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      bool usedSafeFallbackWithoutOrderBy = false;
+
+      Query<Map<String, dynamic>> query = _firestore
+          .collection('products')
+          .where('storeId', isEqualTo: storeId);
+
+      try {
+        if (lastSync != null) {
+          query = query
+              .where('updatedAt', isGreaterThan: Timestamp.fromDate(lastSync))
+              .orderBy('updatedAt');
+        } else {
+          query = query.orderBy('updatedAt');
+        }
+        snapshot = await query.get();
+      } on FirebaseException catch (e) {
+        if (e.code == 'failed-precondition') {
+          usedSafeFallbackWithoutOrderBy = true;
+          if (_verboseLogs) {
+            debugPrint(
+              '⚠️ ProductService: Index manquant pour (storeId + updatedAt). Fallback SAFE: where(storeId) uniquement + filtrage local. details=${e.message}',
+            );
           }
+          snapshot = await _firestore
+              .collection('products')
+              .where('storeId', isEqualTo: storeId)
+              .get();
+        } else {
+          rethrow;
         }
       }
 
-      // PHASE 2: Ajouts/Mises à jour - FIRESTORE EST LA SEULE SOURCE DE VÉRITÉ
-      debugPrint(
-        '📝 ProductService: Mise à jour de ${firebaseProducts.length} produits depuis Firestore',
-      );
-      for (final product in firebaseProducts) {
+      var firebaseDocs = snapshot.docs;
+
+      if (usedSafeFallbackWithoutOrderBy && lastSync != null) {
+        firebaseDocs = firebaseDocs.where((d) {
+          final data = d.data();
+          final updatedAt = data['updatedAt'];
+          if (updatedAt is Timestamp) {
+            return updatedAt.toDate().isAfter(lastSync);
+          }
+          return true;
+        }).toList();
+      }
+
+      // NOTE: si firebaseDocs est vide ici, on n'essaye PAS de fallback "global scan".
+      // Si des produits legacy n'ont pas storeId, ils ne sont pas accessibles avec des règles
+      // basées sur storeId. Il faut les migrer côté serveur.
+      final firebaseDocsCount = firebaseDocs.length;
+      if (_verboseLogs) {
+        debugPrint(
+          '📦 ProductService: ${firebaseDocs.length} produits récupérés depuis Firebase',
+        );
+      }
+
+      // Sync additive: upsert depuis Firestore.
+      // ❌ Aucune suppression locale basée sur "absent de Firebase" (risque de perte de données offline).
+      // ✅ Suppression locale uniquement si le document serveur porte deleted:true.
+      final toUpsert = <String, Product>{};
+      final toDelete = <String>[];
+
+      int matchedDocsCount = 0;
+
+      for (final doc in firebaseDocs) {
         try {
-          final existing = await _productsRepo.get(product.id);
+          final data = doc.data();
 
-          // 🔥 FIRESTORE EST LA SEULE SOURCE DE VÉRITÉ
-          // Utiliser DIRECTEMENT la quantité de Firestore, pas recalculée
-          final firestoreProduct = product; // Utiliser tel quel de Firestore
+          // Safety net: toujours filtrer côté client (au cas où).
+          if ((data['storeId']?.toString() ?? '').trim() != storeId) continue;
 
-          // Debug: Montrer ce qui se passe
-          if (existing != null) {
-            debugPrint(
-              '🔄 ProductService: Produit Firestore → Hive: ${product.name} (quantité: ${existing.quantity} → ${firestoreProduct.quantity})',
-            );
-          } else {
-            debugPrint(
-              '➕ ProductService: Nouveau produit depuis Firestore: ${product.name} (quantité: ${firestoreProduct.quantity})',
-            );
+          matchedDocsCount++;
+
+          final isDeleted = data['deleted'] == true;
+          if (isDeleted) {
+            toDelete.add(doc.id);
+            continue;
           }
-
-          // 🔥 TOUJOURS ÉCRASER HIVE AVEC FIRESTORE - PAS DE DÉDUPLICATION
-          final success = await _productsRepo.put(product.id, firestoreProduct);
-          if (success) {
-            debugPrint(
-              '💾 ProductService: Produit synchronisé: ${product.name} (quantité Firestore: ${firestoreProduct.quantity})',
-            );
-          } else {
-            debugPrint(
-              '❌ ProductService: Échec sauvegarde produit: ${product.name}',
-            );
+          var product = Product.fromFirestore(data, doc.id);
+          // QUICK FIX legacy: si les produits Firestore utilisent encore un alias (ex: "yassa")
+          // dans products.storeId, on force la valeur canonique (docId du store) en local.
+          // Cela permet au POS (qui filtre par storeId canonique) de voir ces produits.
+          final canonical = (canonicalStoreId ?? '').trim();
+          if (canonical.isNotEmpty && product.storeId.trim() != canonical) {
+            product = product.copyWith(storeId: canonical);
           }
-        } catch (e) {
-          debugPrint(
-            '❌ ProductService: Erreur traitement produit ${product.name}: $e',
-          );
-          // Continuer avec les autres produits
+          toUpsert[product.id] = product;
+        } catch (_) {
+          // ignore
         }
       }
 
-      debugPrint('✅ ProductService: Synchronisation terminée avec succès');
+      // Deletes (rare) first
+      for (final id in toDelete) {
+        await _productsRepo.delete(id);
+      }
+
+      // Bulk upsert
+      await _productsRepo.putAll(toUpsert);
+
+      // Stocker un résumé de la sync pour l'UI (Dashboard/Inventory)
+      try {
+        final settingsRepo = HiveRepositoryProvider.settings;
+        await settingsRepo.saveNested(
+          _settingsSyncRootKey,
+          _lastSyncResultKey(storeId),
+          {
+            'timestamp': DateTime.now().millisecondsSinceEpoch,
+            'storeId': storeId,
+            'firebaseDocs': firebaseDocsCount,
+            'matchedDocs': matchedDocsCount,
+            'upserted': toUpsert.length,
+            'deleted': toDelete.length,
+          },
+        );
+      } catch (_) {
+        // ignore
+      }
+
+      if (!_verboseLogs && toUpsert.isEmpty && toDelete.isEmpty) {
+        debugPrint(
+          'ℹ️ ProductService: Sync produits (delta) - aucun produit reçu pour storeId="$storeId" (docs Firebase=$firebaseDocsCount)',
+        );
+      }
+
+      await _setLastSyncTime(storeId, DateTime.now());
+
+      if (_verboseLogs) {
+        debugPrint(
+          '✅ ProductService: Delta sync terminée (upsert=${toUpsert.length}, delete=${toDelete.length})',
+        );
+      }
       // ❌ PAS de recalcul dashboard ici - doit être appelé manuellement
+    } on FirebaseException catch (e) {
+      debugPrint(
+        '❌ ProductService: FirebaseException sync products storeId=$storeId code=${e.code} message=${e.message}',
+      );
+      if (e.code == 'permission-denied') {
+        debugPrint(
+          '🚫 ProductService: Permission denied. Vérifiez que la requête inclut bien where(storeId=="$storeId") et que le storeId en session est canonique.',
+        );
+      }
     } catch (e) {
       debugPrint('❌ ProductService: Erreur générale synchronisation: $e');
       // Ne pas émettre d'erreur, garder les données Hive actuelles
     }
   }
 
-  /// Compare seulement les champs immuables (pas la quantity qui est calculée)
-  /// Utilisé pour la déduplication intelligente lors de la sync
-  bool _areProductFieldsIdentical(Product a, Product b) {
-    return a.name == b.name &&
-        a.category == b.category &&
-        a.price == b.price &&
-        a.storeId == b.storeId &&
-        a.expirationDate == b.expirationDate;
-    // ❌ PAS de comparaison de quantity car elle est calculée dynamiquement
-    // ❌ PAS de comparaison d'id car on sait déjà que c'est le même produit
-  }
-
   Future<void> addProduct({
     required String name,
+    required String sku,
     required String category,
     required double price,
+    double costPrice = 0.0,
     required int quantity,
     required String storeId,
     DateTime? expirationDate,
@@ -276,14 +702,18 @@ class ProductService {
         '➕ ProductService: Ajout produit: $name (quantité: $quantity)',
       );
 
+      await _assertSkuUniqueGlobal(sku: sku);
+
       final productData = Product(
         id: '',
         name: name,
         category: category,
         price: price,
+        costPrice: costPrice,
         quantity: quantity,
         storeId: storeId,
         expirationDate: expirationDate,
+        sku: sku.trim(),
       ).toFirestore();
 
       final docRef = await _firestore.collection('products').add({
@@ -296,21 +726,22 @@ class ProductService {
         '✅ ProductService: Produit ajouté dans Firestore: ${docRef.id}',
       );
 
-      // Enregistrer le mouvement de stock initial
-      if (_stockMovementEngine == null) {
-        throw Exception(
-          'StockMovementEngine not injected. Call setStockMovementEngine() first.',
-        );
-      }
-      await _stockMovementEngine!.createMovement(
-        productId: docRef.id,
-        storeId: storeId,
-        type: StockMovementType.entry,
-        quantity: quantity,
-        previousQuantity: 0, // Stock initial est 0 avant cette entrée
-        newQuantity: quantity,
-        createdBy: 'system', // Ou l'utilisateur actuel
-        comment: 'Initial stock entry',
+      // Enregistrer le mouvement de stock initial (sans StockMovementEngine).
+      // StockMovementEngine est le maître des mises à jour de stock, mais la création d'un produit
+      // peut journaliser l'état initial pour l'historique.
+      await _firestore.collection('stock_movements').add(
+        StockMovement(
+          id: '',
+          productId: docRef.id,
+          storeId: storeId,
+          type: StockMovementType.entry,
+          quantity: quantity,
+          previousQuantity: 0,
+          newQuantity: quantity,
+          createdBy: 'system',
+          createdAt: DateTime.now(),
+          comment: 'Initial stock entry',
+        ).toFirestore(),
       );
 
       debugPrint('✅ ProductService: Mouvement de stock initial enregistré');
@@ -323,9 +754,11 @@ class ProductService {
             name: name,
             category: category,
             price: price,
+            costPrice: costPrice,
             quantity: quantity,
             storeId: storeId,
             expirationDate: expirationDate,
+            sku: sku.trim(),
           );
           final success = await _productsRepo.put(docRef.id, product);
           if (success) {
@@ -352,34 +785,22 @@ class ProductService {
   /// Calcule le stock actuel d'un produit basé uniquement sur ses mouvements.
   Future<int> calculateCurrentStock(String productId, String storeId) async {
     try {
-      // Initialiser le stock à 0, car la source de vérité est les mouvements
-      int currentStock = 0;
-
-      // Récupérer tous les mouvements de stock pour ce produit et ce magasin
-      final movementsSnapshot = await _firestore
-          .collection('stock_movements')
-          .where('productId', isEqualTo: productId)
-          .where('storeId', isEqualTo: storeId)
-          .orderBy('createdAt') // L'ordre chronologique est crucial
-          .get();
-
-      for (var doc in movementsSnapshot.docs) {
-        final movement = StockMovement.fromFirestore(doc.data(), doc.id);
-        switch (movement.type) {
-          case StockMovementType.entry:
-            currentStock += movement.quantity;
-            break;
-          case StockMovementType.exit:
-            currentStock -= movement.quantity;
-            break;
-          case StockMovementType.adjustment:
-            // Pour un ajustement, newQuantity représente la NOUVELLE quantité absolue du stock
-            // Cela remplace complètement la quantité actuelle, peu importe les mouvements précédents
-            currentStock = movement.newQuantity;
-            break;
+      // Lecture rapide: le stock courant est stocké dans Product.quantity.
+      // Les mouvements servent uniquement à incrémenter/décrémenter ce champ.
+      if (_productsRepo.isReady) {
+        final local = await _productsRepo.get(productId);
+        if (local != null && local.storeId == storeId) {
+          return local.quantity;
         }
       }
-      return currentStock;
+
+      final doc = await _firestore.collection('products').doc(productId).get();
+      if (!doc.exists) return 0;
+      final data = doc.data();
+      if (data == null) return 0;
+      if (data['storeId']?.toString() != storeId) return 0;
+      final q = data['quantity'];
+      return q is num ? q.toInt() : 0;
     } catch (e) {
       debugPrint('Erreur lors du calcul du stock actuel pour $productId: $e');
       return 0; // En cas d'erreur, retourner 0 ou gérer différemment
@@ -409,45 +830,27 @@ class ProductService {
         '📦 ProductService: ${querySnapshot.docs.length} produits trouvés dans Firestore',
       );
 
-      // PHASE 1: Supprimer uniquement les produits de ce store - SÉCURISÉ
-      try {
-        final existingProducts = await _productsRepo.getByStoreId(storeId);
-        for (final product in existingProducts) {
-          await _productsRepo.delete(product.id);
-        }
-        debugPrint('🗑️ ProductService: Produits du store supprimés');
-      } catch (e) {
-        debugPrint('❌ ProductService: Erreur suppression produits: $e');
-        return; // Ne pas continuer si on ne peut pas supprimer
-      }
-
-      // PHASE 2: Ajouter tous les produits depuis Firestore avec stocks calculés - SÉCURISÉ
+      // Sync additive (Upsert).
+      // ❌ Ne jamais supprimer localement pour "miroiter" Firestore: risque de perte des données offline.
+      // ✅ Si un produit est supprimé côté serveur, utiliser deleted:true.
       int successCount = 0;
       int errorCount = 0;
 
       for (var doc in querySnapshot.docs) {
         try {
-          final product = Product.fromFirestore(doc.data(), doc.id);
+          final data = doc.data();
+          final isDeleted = data['deleted'] == true;
+          if (isDeleted) {
+            await _productsRepo.delete(doc.id);
+            continue;
+          }
 
-          // Calculer le stock actuel pour le produit
-          final currentCalculatedStock = await calculateCurrentStock(
-            product.id,
-            storeId,
-          );
-
-          // Mettre à jour la quantité du produit local avec le stock calculé
-          final updatedProduct = product.copyWith(
-            quantity: currentCalculatedStock,
-          );
-
-          final success = await _productsRepo.put(
-            updatedProduct.id,
-            updatedProduct,
-          );
+          final product = Product.fromFirestore(data, doc.id);
+          final success = await _productsRepo.put(product.id, product);
           if (!success) {
             errorCount++;
             debugPrint(
-              '❌ ProductService: Échec sauvegarde produit ${updatedProduct.id}',
+              '❌ ProductService: Échec sauvegarde produit ${product.id}',
             );
           } else {
             successCount++;
@@ -481,179 +884,47 @@ class ProductService {
     if (!_productsRepo.isReady) return;
 
     try {
-      final products = await _productsRepo.getByStoreId(storeId);
-
-      for (final product in products) {
-        try {
-          final currentCalculatedStock = await calculateCurrentStock(
-            product.id,
-            storeId,
-          );
-          if (currentCalculatedStock != product.quantity) {
-            final updatedProduct = product.copyWith(
-              quantity: currentCalculatedStock,
-            );
-            await _productsRepo.put(product.id, updatedProduct);
-          }
-        } catch (e) {
-          debugPrint('Erreur mise à jour stock calculé pour ${product.id}: $e');
-        }
-      }
+      // Plus de recalcul basé sur Firestore stock_movements (trop coûteux).
+      // Le stock est stocké dans Product.quantity et maintenu par StockMovementEngine.
+      return;
     } catch (e) {
       debugPrint('Erreur mise à jour stocks calculés: $e');
-    }
-  }
-
-  Future<void> adjustProductStock({
-    required String productId,
-    required String storeId,
-    required StockMovementType type,
-    required int quantity,
-    required String createdBy,
-    String? comment,
-  }) async {
-    try {
-      debugPrint(
-        '🔄 ProductService: Ajustement stock - $type de $quantity pour produit $productId',
-      );
-
-      await _firestore.runTransaction((transaction) async {
-        final productRef = _firestore.collection('products').doc(productId);
-
-        // Récupérer le stock actuel en utilisant la nouvelle fonction de calcul
-        final previousQuantity = await calculateCurrentStock(
-          productId,
-          storeId,
-        );
-        int newQuantity = previousQuantity;
-
-        switch (type) {
-          case StockMovementType.entry:
-            newQuantity += quantity;
-            break;
-          case StockMovementType.exit:
-            if (previousQuantity < quantity) {
-              throw Exception('Stock insuffisant pour cette sortie.');
-            }
-            newQuantity -= quantity;
-            break;
-          case StockMovementType.adjustment:
-            newQuantity = quantity;
-            break;
-        }
-
-        if (newQuantity < 0) {
-          throw Exception('La nouvelle quantité ne peut pas être négative.');
-        }
-
-        // Enregistrer le mouvement de stock via StockMovementEngine
-        if (_stockMovementEngine == null) {
-          throw Exception(
-            'StockMovementEngine not injected. Call setStockMovementEngine() first.',
-          );
-        }
-        await _stockMovementEngine!.createMovement(
-          productId: productId,
-          storeId: storeId,
-          type: type,
-          quantity: quantity,
-          previousQuantity: previousQuantity,
-          newQuantity: newQuantity,
-          createdBy: createdBy,
-          comment: comment,
-          batch: transaction, // Passer la transaction pour l'atomicité
-        );
-
-        // Mettre à jour la quantité du produit (si on continue de la garder pour compatibilité)
-        // NOTE: Cette mise à jour ne sera plus la source de vérité pour le stock,
-        // mais est conservée pour la compatibilité comme demandé.
-        transaction.update(productRef, {
-          'quantity': newQuantity,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-
-        return newQuantity;
-      });
-
-      // RECALCULER LE STOCK LOCAL À PARTIR DES MOUVEMENTS (PLUS DE MODIFICATION DIRECTE)
-      // Le mouvement a été créé dans la transaction Firestore ci-dessus
-      // Maintenant on recalcule le stock basé sur tous les mouvements
-      try {
-        await updateCalculatedStocksInHive(storeId);
-        debugPrint('✅ ProductService: Stock recalculé à partir des mouvements');
-        // ❌ PAS de mise à jour automatique du dashboard
-      } catch (error) {
-        debugPrint('⚠️ ProductService: Erreur recalcul stock: $error');
-        // Ne pas échouer l'opération pour un problème de recalcul
-      }
-
-      debugPrint('✅ ProductService: Ajustement stock terminé avec succès');
-    } catch (e) {
-      debugPrint('❌ ProductService: Erreur ajustement stock: $e');
-      rethrow;
     }
   }
 
   Future<void> updateProduct({
     required String productId,
     required String name,
+    required String sku,
     required String category,
     required double price,
+    required double costPrice,
   }) async {
+    await _assertSkuUniqueGlobal(sku: sku, excludeProductId: productId);
+
     await _firestore.collection('products').doc(productId).update({
       'name': name,
+      'sku': sku.trim(),
       'category': category,
       'price': price,
+      'costPrice': costPrice,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-  }
 
-  /// Met à jour uniquement le stock d'un produit dans Firestore ET Hive
-  /// Utilisé après une vente pour synchroniser les stocks
-  Future<void> updateProductStock(String productId, int newQuantity) async {
-    try {
-      debugPrint(
-        '🔄 ProductService: Mise à jour stock pour $productId: nouvelle quantité = $newQuantity',
-      );
-
-      // 1. Mettre à jour dans Firestore
-      await _firestore.collection('products').doc(productId).update({
-        'quantity': newQuantity,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      // 2. Mettre à jour dans Hive si le produit existe
-      if (_productsRepo.isReady) {
-        final existingProduct = await _productsRepo.get(productId);
-        if (existingProduct != null) {
-          final updatedProduct = existingProduct.copyWith(
-            quantity: newQuantity,
-          );
-          final success = await _productsRepo.put(productId, updatedProduct);
-          if (success) {
-            debugPrint(
-              '✅ ProductService: Stock mis à jour dans Hive pour ${existingProduct.name}',
-            );
-          } else {
-            debugPrint(
-              '⚠️ ProductService: Échec mise à jour stock dans Hive pour $productId',
-            );
-          }
-        } else {
-          debugPrint(
-            '⚠️ ProductService: Produit $productId non trouvé dans Hive pour mise à jour stock',
-          );
-        }
+    if (_productsRepo.isReady) {
+      final existing = await _productsRepo.get(productId);
+      if (existing != null) {
+        await _productsRepo.put(
+          productId,
+          existing.copyWith(
+            name: name,
+            sku: sku.trim(),
+            category: category,
+            price: price,
+            costPrice: costPrice,
+          ),
+        );
       }
-
-      debugPrint(
-        '✅ ProductService: Stock mis à jour avec succès pour $productId',
-      );
-    } catch (e) {
-      debugPrint(
-        '❌ ProductService: Erreur mise à jour stock pour $productId: $e',
-      );
-      rethrow;
     }
   }
 
@@ -724,6 +995,24 @@ class ProductService {
 
   /// Calcule la valeur totale du stock pour un magasin
   Future<double> getTotalStockValue(String storeId) async {
+    if (storeId.isEmpty || !_productsRepo.isReady) {
+      return 0.0;
+    }
+
+    // Local-first: calcul depuis Hive (source de vérité UI)
+    try {
+      final products = await _productsRepo.getByStoreId(storeId);
+      return products.fold<double>(
+        0.0,
+        (total, product) => total + (product.price * product.quantity),
+      );
+    } catch (e) {
+      if (_verboseLogs) {
+        debugPrint('⚠️ ProductService: Fallback Firestore getTotalStockValue: $e');
+      }
+    }
+
+    // Fallback Firestore (ne doit pas casser l'app)
     try {
       final querySnapshot = await _firestore
           .collection('products')
@@ -734,17 +1023,20 @@ class ProductService {
       for (var doc in querySnapshot.docs) {
         try {
           final data = doc.data();
-          final price = safe_cast.SafeCast.toDoubleDefault(data['price'], 0.0);
+          final price = safe_cast.SafeCast.toDoubleDefault(
+            data['price'],
+            0.0,
+          );
           // Utiliser calculateCurrentStock pour obtenir la quantité réelle
           final quantity = await calculateCurrentStock(doc.id, storeId);
           totalValue += price * quantity;
-        } catch (e) {
-          // Skip ce document problématique
+        } catch (_) {
+          // ignore
         }
       }
 
       return totalValue;
-    } catch (e) {
+    } catch (_) {
       return 0.0;
     }
   }
@@ -758,17 +1050,15 @@ class ProductService {
 
     return _productsRepo.watch().asyncMap((event) async {
       try {
+        final products = await _productsRepo.getByStoreId(storeId);
+
         final now = DateTime.now();
         final thirtyDaysFromNow = now.add(const Duration(days: 30));
 
-        final products = await _productsRepo.getByStoreId(storeId);
-
         final criticalCount = products.where((product) {
           final isLowStock = product.quantity < 20;
-          final isExpiringSoon =
-              product.expirationDate != null &&
-              product.expirationDate!.isBefore(thirtyDaysFromNow);
-
+          final exp = product.expirationDate;
+          final isExpiringSoon = exp != null && exp.isBefore(thirtyDaysFromNow);
           return isLowStock || isExpiringSoon;
         }).length;
 
@@ -783,6 +1073,30 @@ class ProductService {
 
   /// Compte les produits avec un stock critique (< 20) ou date d'expiration proche (< 30 jours)
   Future<int> getCriticalProductsCount(String storeId) async {
+    if (storeId.isEmpty || !_productsRepo.isReady) {
+      return 0;
+    }
+
+    // Local-first: calcul depuis Hive (source de vérité UI)
+    try {
+      final products = await _productsRepo.getByStoreId(storeId);
+      return products.where((product) {
+        final isLowStock = product.quantity < 20;
+        final now = DateTime.now();
+        final thirtyDaysFromNow = now.add(const Duration(days: 30));
+        final exp = product.expirationDate;
+        final isExpiringSoon = exp != null && exp.isBefore(thirtyDaysFromNow);
+        return isLowStock || isExpiringSoon;
+      }).length;
+    } catch (e) {
+      if (_verboseLogs) {
+        debugPrint(
+          '⚠️ ProductService: Fallback Firestore getCriticalProductsCount: $e',
+        );
+      }
+    }
+
+    // Fallback Firestore (ne doit pas casser l'app)
     try {
       final querySnapshot = await _firestore
           .collection('products')
@@ -791,13 +1105,11 @@ class ProductService {
 
       final now = DateTime.now();
       final thirtyDaysFromNow = now.add(const Duration(days: 30));
-
       int criticalCount = 0;
 
       for (var doc in querySnapshot.docs) {
         try {
           final data = doc.data();
-          // Utiliser calculateCurrentStock pour obtenir la quantité réelle
           final quantity = await calculateCurrentStock(doc.id, storeId);
 
           DateTime? expirationDate;
@@ -805,30 +1117,64 @@ class ProductService {
             if (data['expirationDate'] is Timestamp) {
               expirationDate = (data['expirationDate'] as Timestamp).toDate();
             }
-          } catch (e) {
-            // Ignore les erreurs de date
+          } catch (_) {
+            // ignore
           }
 
-          // Produit critique si :
-          // - Stock < 20 OU
-          // - Date d'expiration dans les 30 jours
           final isLowStock = quantity < 20;
-          final isExpiringSoon =
-              expirationDate != null &&
-              expirationDate.isAfter(now) &&
+          final isExpiringSoon = expirationDate != null &&
               expirationDate.isBefore(thirtyDaysFromNow);
 
           if (isLowStock || isExpiringSoon) {
             criticalCount++;
           }
-        } catch (e) {
-          // Skip ce document problématique
+        } catch (_) {
+          // ignore
         }
       }
 
       return criticalCount;
     } catch (e) {
-      return 0;
+      if (e is FirebaseException && e.code == 'failed-precondition') {
+        // Fallback sans filtre storeId
+        final querySnapshot = await _firestore
+            .collection('products')
+            .get();
+
+        final now = DateTime.now();
+        final thirtyDaysFromNow = now.add(const Duration(days: 30));
+        int criticalCount = 0;
+
+        for (var doc in querySnapshot.docs) {
+          try {
+            final data = doc.data();
+            final quantity = await calculateCurrentStock(doc.id, storeId);
+
+            DateTime? expirationDate;
+            try {
+              if (data['expirationDate'] is Timestamp) {
+                expirationDate = (data['expirationDate'] as Timestamp).toDate();
+              }
+            } catch (_) {
+              // ignore
+            }
+
+            final isLowStock = quantity < 20;
+            final isExpiringSoon = expirationDate != null &&
+                expirationDate.isBefore(thirtyDaysFromNow);
+
+            if (data['storeId'] == storeId && (isLowStock || isExpiringSoon)) {
+              criticalCount++;
+            }
+          } catch (_) {
+            // ignore
+          }
+        }
+
+        return criticalCount;
+      } else {
+        return 0;
+      }
     }
   }
 
@@ -855,6 +1201,14 @@ class ProductService {
         criticalCount,
       );
       await _dashboardRepository.saveLastSyncTime(storeId);
+
+      final currentStoreId = (_sessionService.currentUserStoreId ?? '').trim();
+      final raw = (_sessionService.currentUserRawStoreId ?? '').trim();
+      if (raw.isNotEmpty && raw != storeId && storeId.trim() == currentStoreId) {
+        await _dashboardRepository.saveStockValue(raw, totalValue);
+        await _dashboardRepository.saveCriticalProductsCount(raw, criticalCount);
+        await _dashboardRepository.saveLastSyncTime(raw);
+      }
 
       debugPrint(
         '📊 ProductService: Métriques dashboard mises à jour (Stock: $totalValue CFA, Alertes: $criticalCount)',

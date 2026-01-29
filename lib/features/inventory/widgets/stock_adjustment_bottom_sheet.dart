@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../inventory/models/product.dart';
-import '../../inventory/services/product_service.dart';
 import '../../inventory/models/stock_movement.dart';
+import '../../inventory/services/stock_movement_engine.dart';
 import '../../../core/services/session_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/feedback_utils.dart';
@@ -21,7 +21,8 @@ class StockAdjustmentBottomSheet extends StatefulWidget {
 
 class _StockAdjustmentBottomSheetState extends State<StockAdjustmentBottomSheet> {
   final _formKey = GlobalKey<FormState>();
-  late final ProductService _productService;
+  late final StockMovementEngine _stockMovementEngine;
+  bool _isLoading = false;
 
   StockMovementType _selectedType = StockMovementType.entry;
   String _quantity = '';
@@ -30,7 +31,7 @@ class _StockAdjustmentBottomSheetState extends State<StockAdjustmentBottomSheet>
   @override
   void initState() {
     super.initState();
-    _productService = Provider.of<ProductService>(context, listen: false);
+    _stockMovementEngine = Provider.of<StockMovementEngine>(context, listen: false);
   }
 
   @override
@@ -53,7 +54,7 @@ class _StockAdjustmentBottomSheetState extends State<StockAdjustmentBottomSheet>
             ),
             const SizedBox(height: AppTheme.spacingL),
             DropdownButtonFormField<StockMovementType>(
-              value: _selectedType,
+              initialValue: _selectedType,
               decoration: const InputDecoration(labelText: 'Type d\'ajustement'),
               items: StockMovementType.values.map((type) {
                 return DropdownMenuItem(
@@ -98,16 +99,32 @@ class _StockAdjustmentBottomSheetState extends State<StockAdjustmentBottomSheet>
             ),
             const SizedBox(height: AppTheme.spacingL),
             ElevatedButton(
-              onPressed: _submitAdjustment,
+              onPressed: _isLoading ? null : _submitAdjustment,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.goldenAccent,
+                backgroundColor: _isLoading ? Colors.grey : AppTheme.goldenAccent,
                 foregroundColor: Colors.black,
                 padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingM),
                 shape: RoundedRectangleBorder(
                   borderRadius: AppTheme.mediumRadius,
                 ),
               ),
-              child: const Text('Valider l\'ajustement'),
+              child: _isLoading
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        Text('Validation...'),
+                      ],
+                    )
+                  : const Text('Valider l\'ajustement'),
             ),
             const SizedBox(height: AppTheme.spacingM),
           ],
@@ -120,8 +137,10 @@ class _StockAdjustmentBottomSheetState extends State<StockAdjustmentBottomSheet>
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
 
+      setState(() => _isLoading = true);
+
       try {
-        await _productService.adjustProductStock(
+        await _stockMovementEngine.applyStockMovement(
           productId: widget.product.id,
           storeId: widget.product.storeId,
           type: _selectedType,
@@ -138,6 +157,10 @@ class _StockAdjustmentBottomSheetState extends State<StockAdjustmentBottomSheet>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Erreur lors de l\'ajustement du stock: ${e.toString()}')),
           );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isLoading = false);
         }
       }
     }

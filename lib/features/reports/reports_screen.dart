@@ -1,10 +1,17 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:untitled/core/theme/app_theme.dart';
 import 'package:untitled/features/reports/services/reports_service.dart';
 import 'package:untitled/core/services/session_service.dart';
+import 'package:untitled/core/services/connectivity_service.dart';
 import 'package:untitled/core/widgets/sync_status_indicator.dart';
+import 'package:untitled/features/inventory/services/product_service.dart';
+import 'package:untitled/features/stores/models/store.dart';
+import 'package:untitled/features/stores/services/store_service.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:untitled/app/routes/app_routes.dart';
 
 /// Écran des rapports et statistiques
 /// Affiche les métriques importantes du magasin avec graphiques
@@ -16,7 +23,11 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  Map<String, dynamic>? _reportData;
+  static const bool _verboseLogs = false;
+  /// Mois sélectionné pour les rapports (défaut : mois actuel)
+  late DateTime _selectedMonth;
+
+  String? _selectedStoreId;
 
   /// Formate un montant en CFA avec séparateur de milliers
   String _formatCFA(double amount) {
@@ -34,57 +45,313 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return '${buffer.toString()} CFA';
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _initHiveBox();
-  }
+  /// Ouvre le sélecteur de mois
+  Future<void> _selectMonth(BuildContext context) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedMonth,
+      firstDate: DateTime(2024, 1), // Date de début arbitraire
+      lastDate: DateTime.now(),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF22C55E), // AppTheme.emeraldGreen
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Colors.black,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
 
-  Future<void> _initHiveBox() async {
-    // Charger les données initiales directement
-    _loadInitialData();
-  }
-
-  void _loadInitialData() async {
-    try {
-      final reportsService = ReportsService(SessionService());
-      // On récupère les données (qui combinent Hive + Firebase avec timeout)
-      final data = await reportsService.getInstantReport();
-      if (mounted) {
-        setState(() => _reportData = data);
-      }
-    } catch (e) {
-      debugPrint('❌ Erreur chargement données rapport: $e');
-      if (mounted) {
-        setState(() => _reportData = {
-          'totalSales': 0.0,
-          'totalOrders': 0,
-          'inventory': {'total': 0, 'lowStock': 0}
-        });
-      }
+    if (picked != null && picked != _selectedMonth) {
+      setState(() {
+        // Garder seulement l'année et le mois, pas le jour
+        _selectedMonth = DateTime(picked.year, picked.month, 1);
+        debugPrint('📅 [SCREEN] Nouveau mois sélectionné: $_selectedMonth');
+      });
     }
   }
 
-  Widget _buildReportContent() {
-    // Si _reportData est nul, on affiche des squelettes ou des 0, pas un gros loader
-    final displayData = _reportData ?? {
-      'totalSales': 0.0,
-      'totalOrders': 0,
-      'inventory': {'total': 0, 'lowStock': 0}
-    };
+  @override
+  void initState() {
+    super.initState();
+    // Initialiser avec le mois actuel
+    final now = DateTime.now();
+    _selectedMonth = DateTime(now.year, now.month, 1);
+    if (_verboseLogs) {
+      debugPrint('📅 [SCREEN] Mois initial sélectionné: $_selectedMonth');
+    }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = context.read<SessionService>();
+      if (!session.canViewGlobalStock) {
+        setState(() {
+          _selectedStoreId = session.currentUserStoreId;
+        });
+      } else {
+        // Assurer que la liste des magasins est disponible + pré-sélectionner un magasin
+        // pour que le Stream des rapports démarre immédiatement.
+        unawaited(() async {
+          try {
+            final storeService = context.read<StoreService>();
+            await storeService.syncStoresOnce();
+            final stores = await storeService.watchStores(activeOnly: true).first;
+            if (!mounted) return;
+            if ((_selectedStoreId == null || _selectedStoreId!.trim().isEmpty) &&
+                stores.isNotEmpty) {
+              setState(() {
+                _selectedStoreId = stores.first.id;
+              });
+            }
+          } catch (_) {
+            // ignore
+          }
+        }());
+      }
+    });
+  }
+
+  String? _effectiveStoreId(SessionService session) {
+    if (!session.canViewGlobalStock) return session.currentUserStoreId;
+    final s = (_selectedStoreId ?? '').trim();
+    return s.isEmpty ? null : s;
+  }
+
+  Widget _buildStoreSelectorIfBoss() {
+    final session = context.watch<SessionService>();
+    if (!session.canViewGlobalStock) {
+      return const SizedBox.shrink();
+    }
+
+    final storeService = context.read<StoreService>();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: StreamBuilder<List<Store>>(
+        stream: storeService.watchStores(activeOnly: false),
+        initialData: const <Store>[],
+        builder: (context, snapshot) {
+          final stores = snapshot.data ?? const <Store>[];
+          final items = stores
+              .map(
+                (s) => DropdownMenuItem<String>(
+                  value: s.id,
+                  child: Text(s.isActive ? s.name : '${s.name} (inactif)'),
+                ),
+              )
+              .toList();
+
+          final selectedId = _selectedStoreId;
+          final canUseSelected = selectedId != null &&
+              selectedId.isNotEmpty &&
+              items.any((e) => e.value == selectedId);
+
+          // Auto-sélection du 1er magasin actif si rien n'est choisi
+          if ((_selectedStoreId == null || _selectedStoreId!.trim().isEmpty) &&
+              stores.isNotEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              if (_selectedStoreId != null && _selectedStoreId!.trim().isNotEmpty) {
+                return;
+              }
+              setState(() {
+                _selectedStoreId = stores.first.id;
+              });
+            });
+          }
+
+          return DropdownButtonFormField<String>(
+            key: ValueKey<String>('report_store_${canUseSelected ? selectedId : 'none'}'),
+            initialValue: canUseSelected ? selectedId : null,
+            decoration: const InputDecoration(
+              labelText: 'Magasin',
+              border: OutlineInputBorder(),
+            ),
+            items: items,
+            onChanged: (v) {
+              setState(() {
+                _selectedStoreId = v;
+              });
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildQuickActions() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
         children: [
-          // Métriques principales avec données par défaut
-          _buildMetricsGridWithData(displayData),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.debts),
+            icon: const Icon(Icons.payments),
+            label: const Text('Dettes'),
+          ),
+          if (context.read<SessionService>().canViewMargins)
+            OutlinedButton.icon(
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.marginReports),
+              icon: const Icon(Icons.pie_chart),
+              label: const Text('Marges'),
+            ),
+          Builder(
+            builder: (context) {
+              final session = context.read<SessionService>();
+              final canSee = session.canManageStores || session.canViewGlobalStock;
+              if (!canSee) return const SizedBox.shrink();
+              return OutlinedButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.consignmentRegularization),
+                icon: const Icon(Icons.rule_folder),
+                label: const Text('Régularisation'),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
-          const SizedBox(height: 24),
+  Widget _buildReportContent() {
+    final reportsService = context.read<ReportsService>();
 
-          // Graphiques avec données par défaut
-          _buildChartsSectionWithData(displayData),
+    final sessionService = context.read<SessionService>();
+    final effectiveStoreId = _effectiveStoreId(sessionService);
+
+    if (sessionService.canViewGlobalStock &&
+        (effectiveStoreId == null || effectiveStoreId.isEmpty)) {
+      return Column(
+        children: [
+          _buildStoreSelectorIfBoss(),
+          const Expanded(
+            child: Center(child: Text('Sélectionnez un magasin pour voir les rapports')),
+          ),
+        ],
+      );
+    }
+
+    // SYNCHRONISATION DES PRODUITS AU DÉMARRAGE DES RAPPORTS
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final connectivity = context.read<ConnectivityService>();
+        final storeId = effectiveStoreId;
+
+        if (storeId != null && storeId.isNotEmpty && connectivity.isOnline) {
+          if (_verboseLogs) {
+            debugPrint('🔄 [SCREEN] Synchronisation produits (background) au démarrage des rapports');
+          }
+          final productService = context.read<ProductService>();
+          unawaited(productService.syncProductsOnce(storeId));
+        }
+      } catch (e) {
+        if (_verboseLogs) {
+          debugPrint('❌ [SCREEN] Erreur synchronisation produits: $e');
+        }
+      }
+    });
+
+    return StreamBuilder<Map<String, dynamic>>(
+      stream: reportsService.getReportStream(
+        _selectedMonth,
+        storeIdOverride: effectiveStoreId,
+      ),
+      builder: (context, snapshot) {
+        if (_verboseLogs) {
+          debugPrint('🔄 [SCREEN] StreamBuilder Reports - State: ${snapshot.connectionState}');
+        }
+
+        if (snapshot.hasError) {
+          if (_verboseLogs) {
+            debugPrint('❌ [SCREEN] Erreur dans stream rapports: ${snapshot.error}');
+          }
+          return _buildErrorWidget(snapshot.error.toString());
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+          if (_verboseLogs) {
+            debugPrint('⏳ [SCREEN] En attente des données rapports...');
+          }
+          return _buildLoadingWidget();
+        }
+
+        // Utiliser les données du stream ou des valeurs par défaut
+        final reportData = snapshot.data ?? {
+          'salesToday': 0.0,
+          'salesMonth': 0.0,
+          'totalOrders': 0,
+          'totalStockValue': 0.0,
+          'criticalProductsCount': 0,
+          'deliveriesPending': 0,
+          'deliveriesInTransit': 0,
+          'deliveriesCompleted': 0,
+        };
+
+        if (_verboseLogs) {
+          debugPrint('📊 [SCREEN] Données reçues du stream: ${reportData['totalOrders']} commandes, ${reportData['salesMonth']} CFA mensuel');
+          debugPrint('💰 [SCREEN] Valeur stock affichée: ${reportData['totalStockValue']} CFA');
+        }
+
+        // Log spécial si la valeur du stock change
+        if (_verboseLogs && reportData['totalStockValue'] != 8042430) {
+          debugPrint('🎉 [SCREEN] VALEUR STOCK CHANGÉE: ${reportData['totalStockValue']} CFA (au lieu de 8042430)');
+        }
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildStoreSelectorIfBoss(),
+              _buildQuickActions(),
+              // Métriques principales mises à jour automatiquement
+              _buildMetricsGridWithData(reportData),
+
+              const SizedBox(height: 24),
+
+              // Graphiques mis à jour automatiquement
+              _buildChartsSectionWithData(reportData),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLoadingWidget() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text('Chargement des rapports...'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorWidget(String error) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.error, size: 48, color: Colors.red),
+          const SizedBox(height: 16),
+          Text('Erreur de chargement: $error'),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () => setState(() {}),
+            child: const Text('Réessayer'),
+          ),
         ],
       ),
     );
@@ -128,20 +395,52 @@ class _ReportsScreenState extends State<ReportsScreen> {
         elevation: 0,
         leading: const SyncStatusIndicator(),
         actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.debts),
+            icon: const Icon(Icons.payments, color: Colors.white),
+            label: const Text('Dettes', style: TextStyle(color: Colors.white)),
+          ),
+          if (context.read<SessionService>().canViewMargins)
+            TextButton.icon(
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.marginReports),
+              icon: const Icon(Icons.pie_chart, color: Colors.white),
+              label:
+                  const Text('Marges', style: TextStyle(color: Colors.white)),
+            ),
+          Builder(
+            builder: (context) {
+              final session = context.read<SessionService>();
+              final canSee = session.canManageStores || session.canViewGlobalStock;
+              if (!canSee) return const SizedBox.shrink();
+              return TextButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.consignmentRegularization),
+                icon: const Icon(Icons.rule_folder, color: Colors.white),
+                label: const Text(
+                  'Régularisation',
+                  style: TextStyle(color: Colors.white),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.calendar_month),
+            onPressed: () => _selectMonth(context),
+            tooltip: 'Changer de mois',
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              // Forcer le refresh du StreamBuilder
+              debugPrint('🔄 [SCREEN] Bouton refresh appuyé - reconstruction du stream');
+              // Forcer la reconstruction du StreamBuilder
               setState(() {});
             },
             tooltip: 'Actualiser',
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => _loadInitialData(),
-        child: _buildReportContent(),
-      ),
+      body: _buildReportContent(),
     );
   }
 
@@ -234,7 +533,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.1),
+                      color: Colors.green.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -347,6 +646,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         bottomTitles: AxisTitles(
           sideTitles: SideTitles(
             showTitles: true,
+            interval: 1,
             getTitlesWidget: (value, meta) {
               const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
               if (value.toInt() >= 0 && value.toInt() < days.length) {
@@ -376,7 +676,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           barWidth: 3,
           belowBarData: BarAreaData(
             show: true,
-            color: AppTheme.emeraldGreen.withOpacity(0.1),
+            color: AppTheme.emeraldGreen.withValues(alpha: 0.1),
           ),
           dotData: FlDotData(show: false),
         ),

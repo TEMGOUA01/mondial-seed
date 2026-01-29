@@ -72,6 +72,10 @@ class DeliveryService {
       throw Exception('Magasin non défini');
     }
 
+    if (!_connectivityService.isOnline) {
+      throw Exception('Connexion Internet requise pour créer une livraison');
+    }
+
     final deliveryId = _firestore.collection('deliveries').doc().id;
 
     final delivery = DeliveryModel(

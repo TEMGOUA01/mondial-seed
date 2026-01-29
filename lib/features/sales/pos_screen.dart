@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/feedback_utils.dart';
+import '../../core/services/print_service.dart';
 import '../inventory/models/product.dart';
 import '../inventory/services/product_service.dart';
+import '../inventory/services/inventory_service.dart';
 import '../../core/services/session_service.dart';
 import 'services/pos_service.dart';
 import 'models/cart_item.dart';
 import '../../core/services/connectivity_service.dart';
-import '../orders/services/order_service.dart';
 import '../invoices/services/invoice_service.dart';
 import '../inventory/services/stock_movement_engine.dart';
+import '../debts/models/debt.dart';
+import '../stores/models/store.dart';
+import '../stores/services/store_service.dart';
 
 class PosScreen extends StatefulWidget {
   const PosScreen({super.key});
@@ -21,7 +25,20 @@ class PosScreen extends StatefulWidget {
 
 class _PosScreenState extends State<PosScreen> {
   final TextEditingController _searchController = TextEditingController();
-  bool _isInitialized = false;
+  String? _initializedStoreId;
+
+  bool _requireSaleStoreSelected() {
+    final session = context.read<SessionService>();
+    if (!session.canViewGlobalStock) return true;
+
+    final saleStoreId = context.read<PosService>().saleStoreId;
+    if (saleStoreId != null && saleStoreId.isNotEmpty) return true;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Choisissez un magasin de vente')),
+    );
+    return false;
+  }
 
   @override
   void initState() {
@@ -32,18 +49,34 @@ class _PosScreenState extends State<PosScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    // Initialiser le PosService avec les dépendances une seule fois
-    if (!_isInitialized) {
+    final storeId = Provider.of<SessionService>(context, listen: false)
+        .currentUserStoreId;
+
+    // Important: le storeId peut arriver après le premier build.
+    // On (ré)initialise dès que le storeId devient disponible ou change.
+    if (storeId != null && storeId.isNotEmpty && storeId != _initializedStoreId) {
       final posService = Provider.of<PosService>(context, listen: false);
+      final storeService = Provider.of<StoreService>(context, listen: false);
       posService.setDependencies(
         Provider.of<ConnectivityService>(context, listen: false),
         Provider.of<SessionService>(context, listen: false),
-        Provider.of<OrderService>(context, listen: false),
         Provider.of<InvoiceService>(context, listen: false),
         Provider.of<StockMovementEngine>(context, listen: false),
         Provider.of<ProductService>(context, listen: false),
+        Provider.of<InventoryService>(context, listen: false),
       );
-      _isInitialized = true;
+
+      final session = Provider.of<SessionService>(context, listen: false);
+      if (session.canViewGlobalStock) {
+        Future.microtask(() async {
+          try {
+            await storeService.syncStoresOnce();
+          } catch (_) {
+            // ignore
+          }
+        });
+      }
+      _initializedStoreId = storeId;
     }
   }
 
@@ -58,7 +91,7 @@ class _PosScreenState extends State<PosScreen> {
     final storeId = context.read<SessionService>().currentUserStoreId;
 
     // Vérifier si storeId est disponible
-    if (storeId == null) {
+    if (storeId == null || storeId.isEmpty) {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Point de Vente'),
@@ -114,6 +147,7 @@ class _PosScreenState extends State<PosScreen> {
           flex: 2,
           child: Column(
             children: [
+              _buildSaleStoreSelector(),
               _buildSearchBar(),
               Expanded(child: _buildProductsGrid()),
             ],
@@ -130,12 +164,64 @@ class _PosScreenState extends State<PosScreen> {
   Widget _buildMobileLayout() {
     return Column(
       children: [
+        _buildSaleStoreSelector(),
         _buildSearchBar(),
         Expanded(
           child: Row(children: [Expanded(child: _buildProductsGrid())]),
         ),
         _buildCartSummary(),
       ],
+    );
+  }
+
+  Widget _buildSaleStoreSelector() {
+    final session = context.watch<SessionService>();
+    if (!session.canViewGlobalStock) {
+      return const SizedBox.shrink();
+    }
+
+    final selectedId = context.watch<PosService>().saleStoreId;
+    final storeService = context.read<StoreService>();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.spacingL,
+        AppTheme.spacingL,
+        AppTheme.spacingL,
+        0,
+      ),
+      child: StreamBuilder<List<Store>>(
+        stream: storeService.watchStores(activeOnly: false),
+        initialData: const <Store>[],
+        builder: (context, snapshot) {
+          final stores = snapshot.data ?? const <Store>[];
+          final items = stores
+              .map(
+                (s) => DropdownMenuItem<String>(
+                  value: s.id,
+                  child: Text(s.isActive ? s.name : '${s.name} (inactif)'),
+                ),
+              )
+              .toList();
+
+          final canUseSelected = items.any((e) => e.value == selectedId);
+
+          return DropdownButtonFormField<String>(
+            initialValue:
+                (selectedId != null && selectedId.isNotEmpty && canUseSelected)
+                    ? selectedId
+                    : null,
+            decoration: const InputDecoration(
+              labelText: 'Magasin de vente',
+              border: OutlineInputBorder(),
+            ),
+            items: items,
+            onChanged: (v) {
+              context.read<PosService>().setSaleStoreId(v);
+            },
+          );
+        },
+      ),
     );
   }
 
@@ -160,29 +246,63 @@ class _PosScreenState extends State<PosScreen> {
 
   Widget _buildProductsGrid() {
     return StreamBuilder<List<Product>>(
-      stream: context.watch<PosService>().productsStream,
+      stream: context.watch<PosService>().productsStream ??
+          Stream.value(const <Product>[]),
+      initialData: const <Product>[],
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Text('Erreur: ${snapshot.error}'));
         }
 
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
         final products = context.watch<PosService>().filterProducts(
-          snapshot.data!,
+          snapshot.data ?? const <Product>[],
         );
 
         if (products.isEmpty) {
-          return const Center(child: Text('Aucun produit trouvé'));
+          final session = context.read<SessionService>();
+          final storeId = session.canViewGlobalStock
+              ? context.read<PosService>().saleStoreId
+              : session.currentUserStoreId;
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Aucun produit en local'),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: storeId == null
+                      ? null
+                      : () async {
+                          try {
+                            await context
+                                .read<ProductService>()
+                                .syncProductsOnce(storeId);
+                          } catch (e) {
+                            if (context.mounted) {
+                              FeedbackUtils.showErrorSnackBar(
+                                context,
+                                'Erreur synchronisation: $e',
+                              );
+                            }
+                          }
+                        },
+                  icon: const Icon(Icons.sync),
+                  label: const Text('Synchroniser'),
+                ),
+              ],
+            ),
+          );
         }
+
+        final width = MediaQuery.of(context).size.width;
+        final crossAxisCount = width < 600 ? 2 : 4;
+        final childAspectRatio = width < 600 ? 0.78 : 0.8;
 
         return GridView.builder(
           padding: const EdgeInsets.all(AppTheme.spacingM),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            childAspectRatio: 0.8,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            childAspectRatio: childAspectRatio,
             crossAxisSpacing: AppTheme.spacingM,
             mainAxisSpacing: AppTheme.spacingM,
           ),
@@ -202,7 +322,9 @@ class _PosScreenState extends State<PosScreen> {
       shape: RoundedRectangleBorder(borderRadius: AppTheme.mediumRadius),
       child: InkWell(
         onTap: () async {
+          if (!_requireSaleStoreSelected()) return;
           final success = await context.read<PosService>().addToCart(product);
+          if (!mounted) return;
           if (!success) {
             FeedbackUtils.showErrorSnackBar(
               context,
@@ -326,19 +448,22 @@ class _PosScreenState extends State<PosScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
+                final navigator = Navigator.of(context);
                 final newQuantity =
                     int.tryParse(quantityController.text) ?? cartItem.quantity;
                 if (newQuantity > 0) {
                   final success = await context
                       .read<PosService>()
                       .updateQuantity(cartItem.product.id, newQuantity);
-                  if (success)
-                    Navigator.of(context).pop();
-                  else
+                  if (!context.mounted) return;
+                  if (success) {
+                    navigator.pop();
+                  } else {
                     FeedbackUtils.showErrorSnackBar(
                       context,
                       'Stock insuffisant pour ${cartItem.product.name}',
                     );
+                  }
                 }
               },
               child: const Text('Valider'),
@@ -383,7 +508,7 @@ class _PosScreenState extends State<PosScreen> {
               decoration: BoxDecoration(
                 border: Border.all(color: AppTheme.emeraldGreen),
                 borderRadius: BorderRadius.circular(4),
-                color: AppTheme.emeraldGreen.withOpacity(0.1),
+                color: AppTheme.emeraldGreen.withValues(alpha: 0.1),
               ),
               child: Text(
                 '${cartItem.quantity}',
@@ -409,6 +534,9 @@ class _PosScreenState extends State<PosScreen> {
     PosService posService,
   ) async {
     String selectedPaymentMethod = 'Cash';
+    bool isLoading = false;
+    final clientNameCtrl = TextEditingController();
+    ClientType clientType = ClientType.divers;
     final List<String> paymentMethods = [
       'Cash',
       'Carte Bancaire',
@@ -418,6 +546,7 @@ class _PosScreenState extends State<PosScreen> {
 
     return showDialog(
       context: context,
+      barrierDismissible: !isLoading, // Empêcher la fermeture pendant le chargement
       builder: (BuildContext context) {
         return StatefulBuilder(
           builder: (context, setState) {
@@ -470,53 +599,264 @@ class _PosScreenState extends State<PosScreen> {
                           ],
                         ),
                         selected: selectedPaymentMethod == method,
-                        onSelected: (selected) {
-                          if (selected)
+                        onSelected: isLoading ? null : (selected) {
+                          if (selected) {
                             setState(() => selectedPaymentMethod = method);
+                          }
                         },
                       );
                     }).toList(),
                   ),
+                  if (isLoading) ...[
+                    const SizedBox(height: AppTheme.spacingL),
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(width: 12),
+                        Text('Traitement en cours...'),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: AppTheme.spacingL),
                 ],
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: isLoading ? null : () => Navigator.of(context).pop(),
                   child: const Text('Annuler'),
                 ),
-                ElevatedButton(
-                  onPressed: () async {
+                OutlinedButton.icon(
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          if (!_requireSaleStoreSelected()) return;
+                          // Formulaire dette obligatoire
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) {
+                              return StatefulBuilder(
+                                builder: (ctx, setInner) {
+                                  return AlertDialog(
+                                    title: const Text('Créer une dette'),
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextField(
+                                          controller: clientNameCtrl,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Nom du client',
+                                          ),
+                                        ),
+                                        const SizedBox(height: AppTheme.spacingM),
+                                        DropdownButtonFormField<ClientType>(
+                                          initialValue: clientType,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Type client',
+                                          ),
+                                          items: ClientType.values
+                                              .map(
+                                                (t) => DropdownMenuItem(
+                                                  value: t,
+                                                  child: Text(t.name),
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: (v) {
+                                            if (v == null) return;
+                                            setInner(() => clientType = v);
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.of(ctx).pop(false),
+                                        child: const Text('Annuler'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () {
+                                          final name = clientNameCtrl.text.trim();
+                                          if (name.isEmpty) {
+                                            return;
+                                          }
+                                          Navigator.of(ctx).pop(true);
+                                        },
+                                        child: const Text('Confirmer'),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              );
+                            },
+                          );
+
+                          if (ok != true) return;
+
+                          if (!context.mounted) return;
+
+                          setState(() => isLoading = true);
+                          final navigator = Navigator.of(context);
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            final success = await posService.checkoutAsDebt(
+                              clientName: clientNameCtrl.text.trim(),
+                              clientType: clientType.name,
+                              paymentMethod: selectedPaymentMethod,
+                            );
+                            if (!context.mounted) return;
+                            if (success) {
+                              navigator.pop();
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Dette créée avec succès!'),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text('Erreur création dette: $e'),
+                              ),
+                            );
+                          } finally {
+                            if (mounted) {
+                              setState(() => isLoading = false);
+                            }
+                          }
+                        },
+                  icon: const Icon(Icons.timer),
+                  label: const Text('Mettre en dette'),
+                ),
+                ElevatedButton.icon(
+                  onPressed: isLoading ? null : () async {
+                    if (!_requireSaleStoreSelected()) return;
+                    setState(() => isLoading = true);
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
                     try {
                       final success = await posService.checkout(
                         paymentMethod: selectedPaymentMethod,
                       );
-                      if (success && mounted) {
-                        Navigator.of(context).pop();
-                        FeedbackUtils.showSuccessSnackBar(
-                          context,
-                          'Vente enregistrée avec succès!',
-                        );
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        // Utiliser une approche plus sûre pour éviter le crash Navigator
-                        try {
-                          Navigator.of(context).pop();
-                        } catch (navError) {
-                          debugPrint(
-                            '⚠️ Erreur lors de la fermeture de la boîte de dialogue: $navError',
-                          );
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Erreur lors de l\'encaissement: $e'),
+                      if (!mounted) return;
+                      if (success) {
+                        navigator.pop();
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('Vente enregistrée avec succès!'),
+                            backgroundColor: Colors.green,
                           ),
                         );
                       }
+                    } catch (e) {
+                      if (!mounted) return;
+                      try {
+                        navigator.pop();
+                      } catch (navError) {
+                        debugPrint(
+                          '⚠️ Erreur lors de la fermeture de la boîte de dialogue: $navError',
+                        );
+                      }
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text('Erreur lors de l\'encaissement: $e'),
+                        ),
+                      );
+                    } finally {
+                      if (mounted) {
+                        setState(() => isLoading = false);
+                      }
                     }
                   },
-                  child: const Text('Valider & Terminer'),
+                  icon: isLoading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : const Icon(Icons.check),
+                  label: const Text('Valider & Terminer'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isLoading ? Colors.grey : null,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: isLoading ? null : () async {
+                    if (!_requireSaleStoreSelected()) return;
+                    setState(() => isLoading = true);
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
+                    final printService = context.read<PrintService>();
+                    try {
+                      final success = await posService.checkout(
+                        paymentMethod: selectedPaymentMethod,
+                      );
+                      if (!mounted) return;
+                      if (success) {
+                        navigator.pop();
+
+                        // Imprimer la facture
+                        try {
+                          final paidAmount = posService.total; // Pour l'instant, on considère que le paiement est exact
+                          await printService.printInvoice(
+                            invoiceId: 'POS_${DateTime.now().millisecondsSinceEpoch}',
+                            items: posService.cartItems,
+                            total: posService.total,
+                            paidAmount: paidAmount,
+                            changeAmount: 0, // Pas de monnaie
+                            customerName: 'Client',
+                            date: DateTime.now(),
+                          );
+
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text('Vente enregistrée et facture imprimée!'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        } catch (printError) {
+                          debugPrint('❌ Erreur impression: $printError');
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text('Vente enregistrée mais erreur d\'impression'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
+                    } catch (e) {
+                      if (!mounted) return;
+                      try {
+                        navigator.pop();
+                      } catch (navError) {
+                        debugPrint(
+                          '⚠️ Erreur lors de la fermeture de la boîte de dialogue: $navError',
+                        );
+                      }
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text('Erreur lors de l\'encaissement: $e'),
+                        ),
+                      );
+                    } finally {
+                      if (mounted) {
+                        setState(() => isLoading = false);
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.print),
+                  label: const Text('Imprimer'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isLoading ? Colors.grey : null,
+                  ),
                 ),
               ],
             );

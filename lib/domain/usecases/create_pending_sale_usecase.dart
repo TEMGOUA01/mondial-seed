@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:untitled/features/sales/models/cart_item.dart';
-import 'package:untitled/features/orders/models/order_model.dart';
 import '../interfaces/i_order_repository.dart';
 import '../interfaces/i_invoice_repository.dart';
 

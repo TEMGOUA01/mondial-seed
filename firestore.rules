@@ -7,30 +7,84 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid != null;
     }
 
+    function _userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function _userRole() {
+      return _userDoc().role;
+    }
+
+    function _userStoreId() {
+      return _userDoc().storeId;
+    }
+
+    function isBoss() {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             (_userRole().lower() == 'boss' || _userRole().lower() == 'patronne');
+    }
+
     // Fonction helper pour vérifier que l'utilisateur appartient au bon store
     function hasStoreAccess(storeId) {
       return isAuthenticated() &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.storeId == storeId;
+             _userStoreId() == storeId;
+    }
+
+    function canManagePermissions() {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             (_userDoc().permissions.canManagePermissions == true);
+    }
+
+    function _docStoreMatchesUser(userData) {
+      return (userData.storeId == _userStoreId()) ||
+             (userData.keys().hasAny(['storeIds']) &&
+              userData.storeIds is list &&
+              userData.storeIds.hasAny([_userStoreId()]));
     }
 
     // Règles pour la collection users
     match /users/{userId} {
-      // Seuls les utilisateurs authentifiés peuvent lire leur propre profil
-      allow read: if isAuthenticated() && request.auth.uid == userId;
+      // Lecture:
+      // - l'utilisateur peut lire son profil
+      // - boss/patronne peuvent lire
+      // - les gestionnaires de permissions peuvent lire les employés du même magasin
+      allow read: if isAuthenticated() && (
+                    request.auth.uid == userId ||
+                    isBoss() ||
+                    (canManagePermissions() && _docStoreMatchesUser(resource.data))
+                  );
 
-      // Interdiction de créer/modifier des profils utilisateur côté client
-      // Cela doit être fait par des fonctions Cloud ou admin
-      allow create, update, delete: if false;
+      // Création d'employés (écran employés): boss/patronne ou gestionnaire de permissions
+      // Restreint au magasin courant.
+      allow create: if isBoss() || (canManagePermissions() && _docStoreMatchesUser(request.resource.data));
+
+      // Mise à jour des permissions employés: boss/patronne ou gestionnaire de permissions
+      // Empêche de changer le magasin de l'utilisateur.
+      allow update: if (isBoss() || (canManagePermissions() && _docStoreMatchesUser(resource.data))) &&
+                     (request.resource.data.storeId == resource.data.storeId);
+
+      allow delete: if false;
+    }
+
+    // Règles pour la collection stores
+    match /stores/{storeId} {
+      // Lecture : utilisateurs authentifiés (nécessaire pour l'app et la résolution storeId)
+      allow read: if isAuthenticated();
+
+      // Écriture : uniquement boss/patronne (création/activation/suppression magasins)
+      allow create, update, delete: if isBoss();
     }
 
     // Règles pour la collection products
     match /products/{productId} {
       // Lecture : seulement si l'utilisateur appartient au store du produit
-      allow read: if hasStoreAccess(resource.data.storeId);
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
 
       // Création : seulement si l'utilisateur appartient au store spécifié
-      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+      allow create: if (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
                        request.resource.data.keys().hasAll(['name', 'category', 'price', 'quantity', 'storeId']) &&
                        request.resource.data.name is string &&
                        request.resource.data.name.size() > 0 &&
@@ -41,23 +95,78 @@ service cloud.firestore {
                        request.resource.data.quantity >= 0;
 
       // Modification : seulement si l'utilisateur appartient au store du produit
-      allow update: if hasStoreAccess(resource.data.storeId) &&
-                       hasStoreAccess(request.resource.data.storeId) &&
+      allow update: if (isBoss() || hasStoreAccess(resource.data.storeId)) &&
+                       (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
                        // Interdire la modification du storeId
                        request.resource.data.storeId == resource.data.storeId;
 
       // Suppression : seulement pour les rôles admin (patronne)
-      allow delete: if hasStoreAccess(resource.data.storeId) &&
-                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'patronne';
+      allow delete: if (isBoss() || hasStoreAccess(resource.data.storeId)) &&
+                       _userRole() == 'patronne';
+    }
+
+    // Inventaires (source de vérité des quantités par produit+store)
+    match /inventories/{inventoryId} {
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
+      allow create, update: if isBoss() || hasStoreAccess(request.resource.data.storeId);
+      allow delete: if false;
+    }
+
+    // Règles pour la collection orders
+    match /orders/{orderId} {
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
+
+      allow create: if (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
+                      request.resource.data.keys().hasAll(['storeId', 'type', 'totalAmount']);
+
+      // Autoriser update pour mettre à jour le statut / champs serveur, sans changer le storeId
+      allow update: if (isBoss() || hasStoreAccess(resource.data.storeId)) &&
+                      request.resource.data.storeId == resource.data.storeId;
+
+      allow delete: if false;
+    }
+
+    // Règles pour la collection invoices
+    match /invoices/{invoiceId} {
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
+
+      allow create: if (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
+                      request.resource.data.keys().hasAll(['storeId', 'totalAmount']);
+
+      allow update: if (isBoss() || hasStoreAccess(resource.data.storeId)) &&
+                      request.resource.data.storeId == resource.data.storeId;
+
+      allow delete: if false;
+    }
+
+    // Règles pour la collection deliveries
+    match /deliveries/{deliveryId} {
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
+
+      allow create: if (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
+                      request.resource.data.keys().hasAll(['storeId', 'orderId', 'customerName']);
+
+      allow update: if (isBoss() || hasStoreAccess(resource.data.storeId)) &&
+                      request.resource.data.storeId == resource.data.storeId;
+
+      allow delete: if false;
+    }
+
+    // Règles pour la collection debts
+    match /debts/{debtId} {
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
+      allow create: if isBoss() || hasStoreAccess(request.resource.data.storeId);
+      allow update: if isBoss() || hasStoreAccess(resource.data.storeId);
+      allow delete: if false;
     }
 
     // Règles pour la collection sales
     match /sales/{saleId} {
       // Lecture : seulement si l'utilisateur appartient au store de la vente
-      allow read: if hasStoreAccess(resource.data.storeId);
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
 
       // Création : seulement si l'utilisateur appartient au store spécifié
-      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+      allow create: if (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
                        request.resource.data.keys().hasAll(['storeId', 'totalAmount', 'itemCount']) &&
                        request.resource.data.totalAmount is number &&
                        request.resource.data.itemCount is number;
@@ -69,23 +178,45 @@ service cloud.firestore {
     // Règles pour la collection sale_items
     match /sale_items/{itemId} {
       // Lecture : seulement si l'utilisateur appartient au store du produit
-      allow read: if hasStoreAccess(resource.data.storeId);
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
 
       // Création uniquement via batch/transaction avec la vente
-      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+      allow create: if (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
                        request.resource.data.keys().hasAll(['saleId', 'productId', 'quantity', 'price', 'storeId']);
 
       // Pas de modification/suppression
       allow update, delete: if false;
     }
 
+    // Statistiques dashboard (utilisé par "Vérifier la cohérence Cloud")
+    match /dashboard_stats/{docId} {
+      allow read, create, update: if isBoss();
+      allow delete: if false;
+    }
+
+    // Transferts entre magasins
+    match /stock_transfers/{transferId} {
+      allow read: if isBoss() ||
+                  (isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                   (_userStoreId() == resource.data.fromStoreId || _userStoreId() == resource.data.toStoreId));
+
+      // Création: autorisée pour boss/patronne, ou pour un utilisateur du store source.
+      allow create: if isBoss() ||
+                    (isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                     _userStoreId() == request.resource.data.fromStoreId);
+
+      // Modification: uniquement boss/patronne (changement de status, validation)
+      allow update: if isBoss();
+      allow delete: if false;
+    }
+
     // Règles pour la collection stock_movements
     match /stock_movements/{movementId} {
       // Lecture : seulement si l'utilisateur appartient au store
-      allow read: if hasStoreAccess(resource.data.storeId);
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
 
       // Création uniquement via batch/transaction
-      allow create: if hasStoreAccess(request.resource.data.storeId) &&
+      allow create: if (isBoss() || hasStoreAccess(request.resource.data.storeId)) &&
                        request.resource.data.keys().hasAll(['productId', 'type', 'quantity', 'storeId']);
 
       // Pas de modification/suppression
@@ -95,13 +226,13 @@ service cloud.firestore {
     // Règles pour la collection pending_sales (Hive sync)
     match /pending_sales/{saleId} {
       // Lecture : seulement si l'utilisateur appartient au store
-      allow read: if hasStoreAccess(resource.data.storeId);
+      allow read: if isBoss() || hasStoreAccess(resource.data.storeId);
 
       // Création/modification temporaire pour la sync
-      allow create, update: if hasStoreAccess(request.resource.data.storeId);
+      allow create, update: if isBoss() || hasStoreAccess(request.resource.data.storeId);
 
       // Suppression après sync
-      allow delete: if hasStoreAccess(resource.data.storeId);
+      allow delete: if isBoss() || hasStoreAccess(resource.data.storeId);
     }
   }
 }

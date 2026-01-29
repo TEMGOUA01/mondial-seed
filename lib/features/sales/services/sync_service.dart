@@ -87,6 +87,7 @@ class SyncService extends ChangeNotifier {
       createdAt: pendingSale.createdAt,
       cartItems: pendingSale.items,
       batch: batch,
+      orderId: null, // Pas de commande associée pour les ventes synchronisées
     );
 
     // 4. Commiter le batch

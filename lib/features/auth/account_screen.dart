@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/services/session_service.dart';
 import '../../core/services/auth_service.dart';
-import 'login_screen.dart';
+import '../../app/routes/app_routes.dart';
 
 /// Écran du compte utilisateur
 /// Affiche les informations et permet la déconnexion
@@ -26,6 +26,10 @@ class AccountScreen extends StatelessWidget {
   }
 
   Future<void> _logout(BuildContext context) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final sessionService = context.read<SessionService>();
+    final authService = context.read<AuthService>();
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -47,9 +51,6 @@ class AccountScreen extends StatelessWidget {
 
     if (confirmed == true) {
       try {
-        final sessionService = context.read<SessionService>();
-        final authService = context.read<AuthService>();
-
         // Supprimer la session Hive
         await sessionService.clearSession();
 
@@ -57,15 +58,17 @@ class AccountScreen extends StatelessWidget {
         await authService.signOut();
 
         if (context.mounted) {
-          // Rediriger vers l'écran de connexion
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (context) => const LoginScreen()),
+          // L'UI bascule automatiquement via AuthGate (réactif).
+          // On reset quand même la stack root pour éviter les restes de navigators imbriqués.
+          navigator.pushNamedAndRemoveUntil(
+            AppRoutes.authGate,
             (route) => false,
           );
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.showSnackBar(
             SnackBar(content: Text('Erreur lors de la déconnexion: $e')),
           );
         }

@@ -21,12 +21,18 @@ class OrderService {
   final ConnectivityService _connectivityService;
   final OrdersRepository _ordersRepository; // Utilise le repository
 
-  OrderService(this._sessionService, this._connectivityService, this._ordersRepository) {
+  OrderService(
+    this._sessionService,
+    this._connectivityService,
+    this._ordersRepository,
+  ) {
     // Écouter les changements de connectivité pour synchroniser automatiquement
     // ATTENTION: Ne pas appeler syncPendingOrders() automatiquement pour éviter les boucles
     _connectivityService.connectivityStream.listen((isOnline) {
       if (isOnline) {
-        debugPrint('🌐 Connectivité revenue - Prêt pour synchronisation commandes manuelle');
+        debugPrint(
+          '🌐 Connectivité revenue - Prêt pour synchronisation commandes manuelle',
+        );
         // syncPendingOrders() sera appelée manuellement depuis l'UI si nécessaire
       }
     });
@@ -47,41 +53,36 @@ class OrderService {
 
     // Lire UNIQUEMENT depuis Hive (comprend toutes les données)
     // OPTIMISATION: Filtrer les événements pour éviter les re-renders inutiles
-    return _ordersRepository.watch().where((event) {
-      // Ne traiter que les événements pertinents pour ce magasin
-      if (event.value is OrderHiveModel) {
-        final order = event.value as OrderHiveModel;
-        return order.storeId == storeId;
-      }
-      // Pour les suppressions/ajouts, traiter tous les événements
-      return true;
-    }).asyncMap((event) async { // Changé en asyncMap
-      try {
-        // Récupérer toutes les commandes pour ce magasin
-        final allOrders = (await _ordersRepository.getAll())
-            .where((hiveOrder) => hiveOrder.storeId == storeId)
-            .map((hiveOrder) => hiveOrder.toOrderModel())
-            .toList();
+    return _ordersRepository
+        .watch()
+        .asyncMap((event) async {
+          try {
+            // Récupérer toutes les commandes pour ce magasin
+            final allOrders = (await _ordersRepository.getAll())
+                .where((hiveOrder) => hiveOrder.storeId == storeId)
+                .map((hiveOrder) => hiveOrder.toOrderModel())
+                .toList();
 
-        // Trier par date décroissante (optimisé: trier seulement si nécessaire)
-        if (allOrders.length > 1) {
-          allOrders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        }
+            // Trier par date décroissante (optimisé: trier seulement si nécessaire)
+            if (allOrders.length > 1) {
+              allOrders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            }
 
-        // Log moins verbeux pour éviter la surcharge
-        if (allOrders.isNotEmpty && allOrders.length % 5 == 0) {
-          debugPrint('📋 ${allOrders.length} commandes pour $storeId');
-        }
+            // Log moins verbeux pour éviter la surcharge
+            if (allOrders.isNotEmpty && allOrders.length % 5 == 0) {
+              debugPrint('📋 ${allOrders.length} commandes pour $storeId');
+            }
 
-        return allOrders;
-      } catch (e) {
-        debugPrint('❌ Erreur lecture commandes Hive: $e');
-        return <OrderModel>[];
-      }
-    }).handleError((error) {
-      debugPrint('❌ Erreur stream commandes: $error');
-      return <OrderModel>[];
-    });
+            return allOrders;
+          } catch (e) {
+            debugPrint('❌ Erreur lecture commandes Hive: $e');
+            return <OrderModel>[];
+          }
+        })
+        .handleError((error) {
+          debugPrint('❌ Erreur stream commandes: $error');
+          return <OrderModel>[];
+        });
   }
 
   /// Convertit de manière sûre les données Firestore
@@ -92,10 +93,9 @@ class OrderService {
     // Conversion sûre depuis Map<dynamic, dynamic>
     if (data is Map) {
       return Map<String, dynamic>.fromEntries(
-        data.entries.map((entry) => MapEntry(
-          entry.key.toString(),
-          entry.value,
-        )),
+        data.entries.map(
+          (entry) => MapEntry(entry.key.toString(), entry.value),
+        ),
       );
     }
 
@@ -112,7 +112,9 @@ class OrderService {
       type: data['type'] ?? 'sale',
       storeId: data['storeId'] ?? '',
       totalAmount: SafeCast.toDoubleDefault(data['totalAmount'], 0.0),
-      status: data['status'] ?? 'synced', // Les ventes sont automatiquement synchronisées
+      status:
+          data['status'] ??
+          'synced', // Les ventes sont automatiquement synchronisées
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
@@ -159,7 +161,7 @@ class OrderService {
       totalAmount: totalAmount,
       status: _connectivityService.isOnline ? 'synced' : 'pending',
       createdAt: now,
-      isOffline: !_connectivityService.isOnline,
+      isSynced: false, // Toujours false pour les commandes créées localement
     );
 
     if (_connectivityService.isOnline) {
@@ -223,8 +225,10 @@ class OrderService {
   Future<void> saveOrderOffline(String orderId, OrderModel order) async {
     try {
       final hiveOrder = OrderHiveModel.fromOrderModel(orderId, order);
-      await _ordersRepository.put(hiveOrder.localId, hiveOrder);
-      debugPrint('✅ Commande sauvegardée offline: ${hiveOrder.localId}');
+      // Utiliser firestoreId si disponible, sinon localId pour éviter les doublons
+      final key = order.firestoreId ?? hiveOrder.localId;
+      await _ordersRepository.put(key, hiveOrder);
+      debugPrint('✅ Commande sauvegardée offline: $key');
     } catch (e) {
       debugPrint('❌ Erreur sauvegarde offline: $e');
       rethrow;
@@ -259,7 +263,10 @@ class OrderService {
   /// Synchronise les commandes en attente avec Firestore
   /// Synchronise TOUTES les commandes depuis Firestore vers Hive
   /// Contrairement à syncPendingOrders(), cette méthode récupère toutes les commandes
-  Future<void> syncAllOrdersFromFirestore() async {
+  Future<void> syncAllOrdersFromFirestore({
+    String? storeIdOverride,
+    String? legacyStoreId,
+  }) async {
     // Vérifier la connexion Internet
     if (!_connectivityService.isOnline) {
       debugPrint('🚫 Pas de connexion internet - synchronisation annulée');
@@ -267,35 +274,130 @@ class OrderService {
     }
 
     try {
-      debugPrint('🔄 Début synchronisation complète des commandes depuis Firestore');
+      debugPrint(
+        '🔄 Début synchronisation complète des commandes depuis Firestore',
+      );
 
-      // Récupérer TOUTES les commandes depuis Firestore pour ce store
-      final ordersSnapshot = await _firestore
-          .collection('orders')
-          .where('storeId', isEqualTo: _sessionService.currentUserStoreId)
-          .orderBy('createdAt', descending: true)
-          .get();
+      final storeId = (storeIdOverride ?? _sessionService.currentUserStoreId)?.trim();
+      if (storeId == null || storeId.isEmpty) {
+        debugPrint('⚠️ syncAllOrdersFromFirestore: storeId null/vide, annulation');
+        return;
+      }
 
-      final firestoreOrders = ordersSnapshot.docs;
-      debugPrint('📦 ${firestoreOrders.length} commandes trouvées dans Firestore pour store: ${_sessionService.currentUserStoreId}');
+      final legacyId = (legacyStoreId ?? _sessionService.currentUserRawStoreId)?.trim();
 
-      // Convertir et sauvegarder dans Hive
-      for (final doc in firestoreOrders) {
+      Future<QuerySnapshot<Map<String, dynamic>>> loadCollection({
+        required String collection,
+        required String sid,
+      }) async {
         try {
-          final orderModel = OrderModel.fromFirestore(doc);
-          debugPrint('📋 Conversion commande ${doc.id}: storeId=${orderModel.storeId}, type=${orderModel.type}, total=${orderModel.totalAmount}');
+          return await _firestore
+              .collection(collection)
+              .where('storeId', isEqualTo: sid)
+              .orderBy('createdAt', descending: true)
+              .get();
+        } catch (e) {
+          debugPrint(
+            '⚠️ syncAllOrdersFromFirestore: requête $collection avec orderBy a échoué: $e',
+          );
+          debugPrint(
+            '⚠️ syncAllOrdersFromFirestore: fallback $collection sans orderBy (tri local)',
+          );
+          return await _firestore
+              .collection(collection)
+              .where('storeId', isEqualTo: sid)
+              .get();
+        }
+      }
 
-          final hiveOrder = OrderHiveModel.fromOrderModel(doc.id, orderModel, fromFirestore: true);
+      QuerySnapshot<Map<String, dynamic>> ordersSnapshot;
+      ordersSnapshot = await loadCollection(collection: 'orders', sid: storeId);
 
-          await _ordersRepository.put(hiveOrder.localId, hiveOrder);
-          debugPrint('✅ Commande synchronisée: ${hiveOrder.orderId} (localId: ${hiveOrder.localId})');
+      final List<QueryDocumentSnapshot<Map<String, dynamic>>> ordersDocs = [
+        ...ordersSnapshot.docs,
+      ];
+
+      if (legacyId != null && legacyId.isNotEmpty && legacyId != storeId) {
+        final legacyOrders =
+            await loadCollection(collection: 'orders', sid: legacyId);
+        ordersDocs.addAll(legacyOrders.docs);
+      }
+
+      QuerySnapshot<Map<String, dynamic>> salesSnapshot;
+      salesSnapshot = await loadCollection(collection: 'sales', sid: storeId);
+
+      final List<QueryDocumentSnapshot<Map<String, dynamic>>> salesDocs = [
+        ...salesSnapshot.docs,
+      ];
+
+      if (legacyId != null && legacyId.isNotEmpty && legacyId != storeId) {
+        final legacySales = await loadCollection(collection: 'sales', sid: legacyId);
+        salesDocs.addAll(legacySales.docs);
+      }
+
+      debugPrint(
+        '📦 syncAllOrdersFromFirestore: ${ordersDocs.length} docs dans orders, ${salesDocs.length} docs dans sales (store: $storeId)',
+      );
+
+      // Fusionner (éviter doublons via doc.id)
+      final Map<String, DocumentSnapshot<Map<String, dynamic>>> merged = {
+        for (final d in salesDocs) d.id: d,
+        for (final d in ordersDocs) d.id: d,
+      };
+
+      final firestoreDocs = merged.values.toList();
+      firestoreDocs.sort((a, b) {
+        final aData = a.data();
+        final bData = b.data();
+        final aTs = aData != null ? aData['createdAt'] : null;
+        final bTs = bData != null ? bData['createdAt'] : null;
+        final aDate = (aTs is Timestamp) ? aTs.toDate() : DateTime.fromMillisecondsSinceEpoch(0);
+        final bDate = (bTs is Timestamp) ? bTs.toDate() : DateTime.fromMillisecondsSinceEpoch(0);
+        return bDate.compareTo(aDate);
+      });
+
+      // Convertir et sauvegarder dans Hive (avec filtrage des doublons)
+      for (final doc in firestoreDocs) {
+        try {
+          // Compatibilité: certains historiques sont des ventes (structure différente)
+          OrderModel orderModel;
+          try {
+            orderModel = OrderModel.fromFirestore(doc);
+          } catch (_) {
+            orderModel = _saleToOrderModel(doc);
+          }
+          debugPrint(
+            '📋 Conversion commande ${doc.id}: storeId=${orderModel.storeId}, type=${orderModel.type}, total=${orderModel.totalAmount}',
+          );
+
+          final hiveOrder = OrderHiveModel.fromOrderModel(
+            doc.id,
+            orderModel,
+            fromFirestore: true,
+          );
+
+          // Vérifier si la commande existe déjà dans Hive pour éviter les doublons
+          final key = orderModel.firestoreId ?? hiveOrder.localId;
+          if (await _ordersRepository.containsKey(key)) {
+            debugPrint(
+              '⚠️ Commande $key existe déjà dans Hive, mise à jour au lieu d\'ajouter',
+            );
+            // Mettre à jour l'existante au lieu d'ajouter
+            await _ordersRepository.put(key, hiveOrder);
+          } else {
+            // Nouvelle commande, l'ajouter
+            await _ordersRepository.put(key, hiveOrder);
+          }
+
+          debugPrint(
+            '✅ Commande synchronisée: ${hiveOrder.orderId} (clé: $key)',
+          );
         } catch (e) {
           debugPrint('❌ Erreur conversion commande ${doc.id}: $e');
         }
       }
 
       debugPrint('✅ Synchronisation complète des commandes terminée');
-
     } catch (e) {
       debugPrint('❌ Erreur synchronisation complète des commandes: $e');
       rethrow;
@@ -319,7 +421,9 @@ class OrderService {
         return;
       }
 
-      debugPrint('🔄 Début synchronisation de ${pendingOrders.length} commandes');
+      debugPrint(
+        '🔄 Début synchronisation de ${pendingOrders.length} commandes',
+      );
 
       // Utiliser un batch Firestore pour optimiser les performances
       final batch = _firestore.batch();
@@ -336,37 +440,41 @@ class OrderService {
 
           if (!existingDoc.exists) {
             // Ajouter au batch seulement si n'existe pas
-            final orderRef = _firestore.collection('orders').doc(hiveOrder.orderId);
+            final orderRef = _firestore
+                .collection('orders')
+                .doc(hiveOrder.orderId);
             batch.set(orderRef, {
               'type': hiveOrder.type,
               'storeId': hiveOrder.storeId,
               'totalAmount': hiveOrder.totalAmount,
-              'status': 'synced', // Forcer le statut à "synced" lors de la synchro
+              'status':
+                  'synced', // Forcer le statut à "synced" lors de la synchro
               'createdAt': hiveOrder.createdAt,
               'syncedAt': FieldValue.serverTimestamp(),
             });
             ordersToSync.add(hiveOrder);
           } else {
-            // Commande existe déjà, la marquer comme synchronisée localement
+            // Commande existe déjà, nettoyer les ID temporaires
+            await _ordersRepository.delete(hiveOrder.localId);
+
             final syncedOrder = OrderHiveModel(
               localId: hiveOrder.localId,
               orderId: hiveOrder.orderId,
               type: hiveOrder.type,
               storeId: hiveOrder.storeId,
               totalAmount: hiveOrder.totalAmount,
-              status: hiveOrder.status,
+              status: 'synced', // Forcer le statut à "synced"
               createdAt: hiveOrder.createdAt,
               isOffline: false, // Maintenant synchronisée
               synced: true, // Maintenant synchronisée
             );
-            await _ordersRepository.put(hiveOrder.localId, syncedOrder);
 
-            // Supprimer après délai
-            Future.delayed(const Duration(seconds: 1), () {
-              removePendingOrder(hiveOrder.localId);
-            });
+            // Utiliser firestoreId comme clé
+            await _ordersRepository.put(hiveOrder.orderId, syncedOrder);
 
-            debugPrint('⚠️ Commande ${hiveOrder.orderId} existe déjà dans Firestore');
+            debugPrint(
+              '⚠️ Commande ${hiveOrder.orderId} existe déjà dans Firestore - nettoyée',
+            );
           }
         } catch (e) {
           debugPrint('❌ Erreur vérification commande ${hiveOrder.orderId}: $e');
@@ -378,32 +486,37 @@ class OrderService {
       if (ordersToSync.isNotEmpty) {
         try {
           await batch.commit();
-          debugPrint('✅ Batch synchronisé avec ${ordersToSync.length} commandes');
+          debugPrint(
+            '✅ Batch synchronisé avec ${ordersToSync.length} commandes',
+          );
 
-          // Marquer comme synchronisées dans Hive et supprimer après délai
+          // Nettoyer les ID temporaires : supprimer ancienne entrée et créer avec firestoreId
           for (final hiveOrder in ordersToSync) {
             try {
+              // Supprimer l'ancienne entrée avec localId
+              await _ordersRepository.delete(hiveOrder.localId);
+
+              // Créer une nouvelle entrée avec firestoreId comme clé
               final syncedOrder = OrderHiveModel(
-                localId: hiveOrder.localId,
-                orderId: hiveOrder.orderId,
+                localId: hiveOrder.localId, // Garder localId pour référence
+                orderId: hiveOrder.orderId, // firestoreId
                 type: hiveOrder.type,
                 storeId: hiveOrder.storeId,
                 totalAmount: hiveOrder.totalAmount,
-                status: hiveOrder.status,
+                status: 'synced', // Forcer le statut à "synced"
                 createdAt: hiveOrder.createdAt,
                 isOffline: false, // Maintenant synchronisée
                 synced: true, // Maintenant synchronisée
               );
-              await _ordersRepository.put(hiveOrder.localId, syncedOrder);
 
-              // Supprimer après délai pour éviter conflits de lecture
-              Future.delayed(const Duration(seconds: 2), () {
-                removePendingOrder(hiveOrder.localId);
-              });
+              // Utiliser firestoreId comme clé pour éviter les doublons
+              await _ordersRepository.put(hiveOrder.orderId, syncedOrder);
 
-              debugPrint('✅ Commande marquée synchronisée: ${hiveOrder.orderId}');
+              debugPrint(
+                '✅ Commande nettoyée: supprimé ${hiveOrder.localId}, créé ${hiveOrder.orderId}',
+              );
             } catch (e) {
-              debugPrint('❌ Erreur marquage synchro ${hiveOrder.orderId}: $e');
+              debugPrint('❌ Erreur nettoyage synchro ${hiveOrder.orderId}: $e');
             }
           }
         } catch (batchError) {
@@ -413,7 +526,6 @@ class OrderService {
       }
 
       debugPrint('🎯 Synchronisation des commandes terminée');
-
     } catch (e) {
       debugPrint('💥 Erreur générale lors de la synchronisation: $e');
       // Ne pas relancer l'exception pour éviter de casser le flow
@@ -425,7 +537,9 @@ class OrderService {
   Stream<List<OrderModel>> getOrdersWithOfflineSupport() {
     return Stream.fromFuture(getPendingOrders()).asyncExpand((pendingOrders) {
       // Convertir les commandes locales en OrderModel
-      final localOrders = pendingOrders.map((hiveOrder) => hiveOrder.toOrderModel()).toList();
+      final localOrders = pendingOrders
+          .map((hiveOrder) => hiveOrder.toOrderModel())
+          .toList();
 
       // Retourner un stream qui combine local + distant
       return getOrders().map((remoteOrders) {

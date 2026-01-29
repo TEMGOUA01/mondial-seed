@@ -51,21 +51,21 @@ class PendingSaleAdapter extends TypeAdapter<PendingSale> {
       writer
         ..writeByte(8) // Nombre de champs
         ..writeByte(0)
-        ..write(obj.id ?? '')
+        ..write(obj.id)
         ..writeByte(1)
-        ..write(obj.items ?? [])
+        ..write(obj.items)
         ..writeByte(2)
-        ..write(obj.totalAmount ?? 0.0)
+        ..write(obj.totalAmount)
         ..writeByte(3)
-        ..write(obj.itemCount ?? 0)
+        ..write(obj.itemCount)
         ..writeByte(4)
-        ..write(obj.createdAt ?? DateTime.now())
+        ..write(obj.createdAt)
         ..writeByte(5)
-        ..write(obj.userId ?? '')
+        ..write(obj.userId)
         ..writeByte(6)
-        ..write(obj.storeId ?? '')
+        ..write(obj.storeId)
         ..writeByte(7)
-        ..write(obj.paymentMethod ?? 'Cash');
+        ..write(obj.paymentMethod);
     } catch (e) {
       debugPrint('❌ PendingSaleAdapter: Erreur écriture: $e');
       // En cas d'erreur d'écriture, on ne crash pas - les données sont perdues mais l'app continue
@@ -126,7 +126,7 @@ class PendingSaleAdapter extends TypeAdapter<PendingSale> {
     return null;
   }
 
-  /// Conversion sécurisée en List<CartItem> avec fallback
+  /// Conversion sécurisée en liste de CartItem avec fallback
   List<CartItem>? _safeCartItemList(dynamic value) {
     if (value == null) return null;
     if (value is List<CartItem>) return value;

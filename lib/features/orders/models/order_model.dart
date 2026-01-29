@@ -1,31 +1,28 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class OrderModel {
-  final String id;
+  final String id; // Peut être localId ou firestoreId selon le contexte
+  final String? localId; // ID unique généré localement (UUID)
+  final String? firestoreId; // ID Firestore une fois synchronisé
   final String type;
   final String storeId;
   final double totalAmount;
   final String status;
   final DateTime createdAt;
 
-  // Champs préparatoires pour le mode offline (futur)
-  // TODO: Ajouter Hive annotations quand offline sera implémenté
-  // @HiveField(6)
-  final bool isOffline;
-
   // Statut de synchronisation avec Firestore
-  // @HiveField(7)
-  final bool synced;
+  final bool isSynced; // false = créé localement, true = synchronisé
 
   OrderModel({
     required this.id,
+    this.localId,
+    this.firestoreId,
     required this.type,
     required this.storeId,
     required this.totalAmount,
     required this.status,
     required this.createdAt,
-    this.isOffline = false, // Par défaut false (commande synchronisée)
-    this.synced = true, // Par défaut true (synchronisé)
+    this.isSynced = true, // Par défaut true pour compatibilité
   });
 
   // Créer depuis Firestore
@@ -45,47 +42,55 @@ class OrderModel {
 
     return OrderModel(
       id: doc.id,
+      firestoreId: doc.id,
+      localId: data['localId'], // Peut être null si pas défini
       type: data['type'] ?? 'sale',
       storeId: data['storeId'] ?? '',
       totalAmount: (data['totalAmount'] as num?)?.toDouble() ?? 0.0,
       status: data['status'] ?? 'pending',
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      isOffline: false, // Les commandes Firestore sont synchronisées
-      synced: true, // Les données Firestore sont synchronisées
+      isSynced: true, // Les données Firestore sont synchronisées
     );
   }
 
   // Convertir pour Firestore
   Map<String, dynamic> toFirestore() {
     return {
+      'localId': localId,
       'type': type,
       'storeId': storeId,
       'totalAmount': totalAmount,
       'status': status,
       'createdAt': FieldValue.serverTimestamp(),
+      'isSynced': isSynced,
     };
   }
 
   // Copie avec modifications
   OrderModel copyWith({
     String? id,
+    String? localId,
+    String? firestoreId,
     String? type,
     String? storeId,
     double? totalAmount,
     String? status,
     DateTime? createdAt,
-    bool? isOffline,
-    bool? synced,
+    bool? isSynced,
   }) {
     return OrderModel(
       id: id ?? this.id,
+      localId: localId ?? this.localId,
+      firestoreId: firestoreId ?? this.firestoreId,
       type: type ?? this.type,
       storeId: storeId ?? this.storeId,
       totalAmount: totalAmount ?? this.totalAmount,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
-      isOffline: isOffline ?? this.isOffline,
-      synced: synced ?? this.synced,
+      isSynced: isSynced ?? this.isSynced,
     );
   }
+
+  // Alias pour compatibilité avec l'ancien code
+  bool get synced => isSynced;
 }

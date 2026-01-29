@@ -11,12 +11,12 @@ class AppStyles {
 
   // Glassmorphism decoration
   static BoxDecoration glassDecoration = BoxDecoration(
-    color: AppColors.glassWhite.withOpacity(0.8),
+    color: AppColors.glassWhite.withValues(alpha: 0.8),
     borderRadius: mediumRadius,
     border: Border.all(color: AppColors.glassBorderColor, width: 1),
     boxShadow: [
       BoxShadow(
-        color: Colors.black.withOpacity(0.05),
+        color: Colors.black.withValues(alpha: 0.05),
         blurRadius: 10,
         offset: const Offset(0, 4),
       ),

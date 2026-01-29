@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:untitled/features/sales/models/cart_item.dart';
 import '../interfaces/i_product_repository.dart';
 import '../interfaces/i_order_repository.dart';
-import '../interfaces/i_invoice_repository.dart';
 import '../interfaces/i_sale_repository.dart';
 
 /// CONSTANTES POUR ÉVITER LES STRINGS HARD-CODÉS
@@ -22,13 +21,11 @@ class SaleConstants {
 class CreateSaleUseCase {
   final IProductRepository _productRepository;
   final IOrderRepository _orderRepository;
-  final IInvoiceRepository _invoiceRepository;
   final ISaleRepository _saleRepository;
 
   CreateSaleUseCase(
     this._productRepository,
     this._orderRepository,
-    this._invoiceRepository,
     this._saleRepository,
   );
 
@@ -143,30 +140,15 @@ class CreateSaleUseCase {
       );
 
       // 2. Créer automatiquement une commande associée
-      final orderId = await _orderRepository.createOrder(
+      await _orderRepository.createOrder(
         type: SaleConstants.orderTypeSale,
         storeId: storeId,
         totalAmount: total,
         status: SaleConstants.orderStatusPaid,
       );
 
-      // 3. Créer la facture associée
-      final order = await _orderRepository.getOrderById(orderId);
-      if (order != null) {
-        try {
-          final invoiceId = await _invoiceRepository.createInvoiceFromOrder(
-            order,
-            paymentMethod: paymentMethod.toLowerCase(),
-            status: SaleConstants.invoiceStatusPaid,
-          );
-          debugPrint(
-            '✅ CreateSaleUseCase: Facture créée automatiquement: $invoiceId',
-          );
-        } catch (e) {
-          debugPrint('❌ CreateSaleUseCase: Erreur création facture: $e');
-          // Continue même si la facture échoue
-        }
-      }
+      // ❌ SUPPRIMÉ: Création de facture déjà faite dans PosService.checkout()
+      // Pour éviter les factures doublées
 
       // 4. Mettre à jour les métriques du dashboard
       await _productRepository.updateDashboardMetrics(storeId);

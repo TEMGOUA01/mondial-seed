@@ -7,7 +7,7 @@ import 'hive_safe_wrapper.dart'; // Preferer les boxes déjà ouvertes par HiveS
 /// Couche de sécurité complète pour Hive - ÉLIMINE tous les crashs Windows
 ///
 /// FONCTIONNALITÉS :
-/// ✅ Encapsule Box<T> complètement
+/// ✅ Encapsule Box typée complètement
 /// ✅ Interdit itération directe (.values sans .toList())
 /// ✅ Gestion null safety complète
 /// ✅ Try/catch autour de toutes les opérations
@@ -77,6 +77,27 @@ abstract class HiveRepository<T> {
       // Échec définitif
       _box = null;
       _isInitialized = false;
+      return false;
+    }
+  }
+
+  /// Sauvegarde plusieurs valeurs en une seule opération (plus rapide sur PC)
+  Future<bool> putAll(Map<String, T> entries) async {
+    if (!isReady) {
+      debugPrint('⚠️ HiveRepository: $boxName pas prête pour putAll');
+      return false;
+    }
+
+    if (entries.isEmpty) {
+      return true;
+    }
+
+    try {
+      await _box!.putAll(entries);
+      debugPrint('💾 HiveRepository: ${entries.length} valeurs sauvegardées dans $boxName');
+      return true;
+    } catch (e) {
+      debugPrint('❌ HiveRepository: Erreur putAll dans $boxName: $e');
       return false;
     }
   }

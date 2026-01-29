@@ -1,17 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../models/daily_sales.dart';
-import '../../../../core/services/session_service.dart';
-import '../../../../core/services/connectivity_service.dart';
 
 class SalesTrackerService extends ChangeNotifier {
-  final SessionService _sessionService;
-  final ConnectivityService _connectivityService;
   final Box<DailySales> _dailySalesBox;
 
   SalesTrackerService(
-    this._sessionService,
-    this._connectivityService,
     this._dailySalesBox,
   );
 
@@ -23,7 +17,9 @@ class SalesTrackerService extends ChangeNotifier {
 
   double _calculateTodaySales() {
     try {
-      final today = DateTime.now().toString().split(' ')[0]; // Format YYYY-MM-DD
+      final today = DateTime.now().toString().split(
+        ' ',
+      )[0]; // Format YYYY-MM-DD
       final todaySales = _dailySalesBox.values
           .where((sale) => sale.date == today)
           .fold(0.0, (sum, sale) => sum + sale.totalAmount);

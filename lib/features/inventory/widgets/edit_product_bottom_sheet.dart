@@ -21,28 +21,32 @@ class EditProductBottomSheet extends StatefulWidget {
 class _EditProductBottomSheetState extends State<EditProductBottomSheet> {
   final _formKey = GlobalKey<FormState>();
   late final ProductService _productService;
+  bool _isLoading = false;
 
   late String _name;
+  late String _sku;
   late String _category;
   late String _price;
+  late String _costPrice;
 
-  final List<String> _categories = ['Légumes', 'Semences', 'Engrais'];
+  final List<String> _categories = ['Légumes', 'Semences', 'Engrais', 'Matériel'];
 
   @override
   void initState() {
     super.initState();
     _productService = Provider.of<ProductService>(context, listen: false);
     _name = widget.product.name;
+    _sku = widget.product.sku;
     _category = widget.product.category;
     _price = widget.product.price.toStringAsFixed(0);
+    _costPrice = widget.product.costPrice.toStringAsFixed(0);
   }
 
   @override
   Widget build(BuildContext context) {
     final sessionService = context.read<SessionService>();
-    final userRole = sessionService.currentUserRole?.toLowerCase() ?? '';
-
-    final bool canEdit = userRole == 'boss' || userRole == 'accountant';
+    final bool canEdit = sessionService.canCreateProduct;
+    final bool canViewMargins = sessionService.canViewMargins;
 
     if (!canEdit) {
       return Padding(
@@ -102,8 +106,22 @@ class _EditProductBottomSheetState extends State<EditProductBottomSheet> {
               },
             ),
             const SizedBox(height: AppTheme.spacingM),
+            TextFormField(
+              initialValue: _sku,
+              decoration: const InputDecoration(labelText: 'SKU (Référence)'),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Veuillez entrer un SKU';
+                }
+                return null;
+              },
+              onSaved: (value) {
+                _sku = value!.trim();
+              },
+            ),
+            const SizedBox(height: AppTheme.spacingM),
             DropdownButtonFormField<String>(
-              value: _category,
+              initialValue: _category,
               decoration: const InputDecoration(labelText: 'Catégorie'),
               items: _categories.map((category) {
                 return DropdownMenuItem(value: category, child: Text(category));
@@ -138,18 +156,59 @@ class _EditProductBottomSheetState extends State<EditProductBottomSheet> {
                 _price = value!;
               },
             ),
+            const SizedBox(height: AppTheme.spacingM),
+            if (canViewMargins)
+              TextFormField(
+                initialValue: _costPrice,
+                decoration: const InputDecoration(labelText: 'Prix d\'achat (CFA)'),
+                keyboardType: TextInputType.number,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Veuillez entrer un prix d\'achat';
+                  }
+                  final parsed = double.tryParse(value);
+                  if (parsed == null || parsed < 0) {
+                    return 'Veuillez entrer un nombre valide (>= 0)';
+                  }
+                  return null;
+                },
+                onSaved: (value) {
+                  _costPrice = value!;
+                },
+              )
+            else
+              const Text(
+                'Prix d\'achat: ***',
+                style: TextStyle(color: Colors.grey),
+              ),
             const SizedBox(height: AppTheme.spacingL),
             ElevatedButton(
-              onPressed: _submitEdit,
+              onPressed: _isLoading ? null : _submitEdit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.goldenAccent,
+                backgroundColor: _isLoading ? Colors.grey : AppTheme.goldenAccent,
                 foregroundColor: Colors.black,
                 padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingM),
                 shape: RoundedRectangleBorder(
                   borderRadius: AppTheme.mediumRadius,
                 ),
               ),
-              child: const Text('Enregistrer les modifications'),
+              child: _isLoading
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        Text('Enregistrement...'),
+                      ],
+                    )
+                  : const Text('Enregistrer les modifications'),
             ),
             const SizedBox(height: AppTheme.spacingM),
           ],
@@ -162,12 +221,20 @@ class _EditProductBottomSheetState extends State<EditProductBottomSheet> {
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
 
+      setState(() => _isLoading = true);
+
       try {
+        final sessionService = context.read<SessionService>();
+        final canViewMargins = sessionService.canViewMargins;
+
         await _productService.updateProduct(
           productId: widget.product.id,
           name: _name,
+          sku: _sku,
           category: _category,
           price: double.parse(_price),
+          costPrice:
+              canViewMargins ? double.parse(_costPrice) : widget.product.costPrice,
         );
         if (mounted) {
           FeedbackUtils.showSuccessSnackBar(context, 'Produit modifié avec succès !');
@@ -178,6 +245,10 @@ class _EditProductBottomSheetState extends State<EditProductBottomSheet> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Erreur lors de la modification du produit: ${e.toString()}')),
           );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isLoading = false);
         }
       }
     }

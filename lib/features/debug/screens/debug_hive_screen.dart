@@ -52,7 +52,9 @@ class DebugHiveScreen extends StatelessWidget {
                   debugPrint('❌ Impossible d\'ouvrir $boxName: $e');
                 }
               }
-              _DebugHiveBodyState? state = context.findAncestorStateOfType<_DebugHiveBodyState>();
+              if (!context.mounted) return;
+              _DebugHiveBodyState? state =
+                  context.findAncestorStateOfType<_DebugHiveBodyState>();
               state?.refresh();
             },
             tooltip: 'Ouvrir toutes les boxes',

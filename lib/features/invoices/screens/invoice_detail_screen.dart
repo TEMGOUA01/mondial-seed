@@ -23,11 +23,15 @@ class InvoiceDetailScreen extends StatelessWidget {
       body: FutureBuilder<InvoiceModel?>(
         future: context.read<InvoiceService>().getInvoiceById(invoiceId),
         builder: (context, snapshot) {
+          debugPrint('🔄 [DETAIL] FutureBuilder - State: ${snapshot.connectionState}, invoiceId: $invoiceId');
+
           if (snapshot.connectionState == ConnectionState.waiting) {
+            debugPrint('⏳ [DETAIL] Chargement de la facture $invoiceId...');
             return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
+            debugPrint('❌ [DETAIL] Erreur chargement facture $invoiceId: ${snapshot.error}');
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -47,6 +51,7 @@ class InvoiceDetailScreen extends StatelessWidget {
 
           final invoice = snapshot.data;
           if (invoice == null) {
+            debugPrint('⚠️ [DETAIL] Facture $invoiceId introuvable (null)');
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -64,6 +69,7 @@ class InvoiceDetailScreen extends StatelessWidget {
             );
           }
 
+          debugPrint('✅ [DETAIL] Facture $invoiceId chargée: Status=${invoice.status}, Total=${invoice.totalAmount}');
           return _buildInvoiceDetail(context, invoice);
         },
       ),
@@ -227,7 +233,7 @@ class InvoiceDetailScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.grey[50],
+                        color: Theme.of(context).scaffoldBackgroundColor,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -625,11 +631,13 @@ class InvoiceDetailScreen extends StatelessWidget {
         name: 'Facture_${invoice.id.substring(0, 8)}',
       );
 
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('PDF généré avec succès')),
       );
     } catch (e) {
       debugPrint('Erreur lors de l\'export PDF: $e');
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Erreur lors de l\'export: $e')),
       );

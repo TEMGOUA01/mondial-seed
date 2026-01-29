@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Import ajouté
 import 'package:firebase_core/firebase_core.dart';
@@ -18,8 +17,14 @@ import 'features/inventory/models/product.dart';
 import 'features/orders/models/order_hive_model.dart';
 import 'features/invoices/models/invoice_hive_model.dart';
 
+import 'features/sales/hive/sales_hive_bootstrap.dart';
+import 'features/inventory/hive/inventory_hive_bootstrap.dart';
+import 'features/orders/hive/orders_hive_bootstrap.dart';
+import 'features/invoices/hive/invoices_hive_bootstrap.dart';
+
 import 'features/inventory/services/product_service.dart';
 import 'features/sales/services/pos_service.dart';
+import 'features/inventory/services/inventory_service.dart';
 import 'features/sales/services/hybrid_sale_service.dart';
 import 'features/sales/services/sync_service.dart';
 import 'features/orders/services/order_service.dart';
@@ -57,6 +62,10 @@ void main() async {
   // Initialize Hive
   await Hive.initFlutter();
   HiveAdapters.register();
+  SalesHiveBootstrap.registerAdapters();
+  InventoryHiveBootstrap.registerAdapters();
+  OrdersHiveBootstrap.registerAdapters();
+  InvoicesHiveBootstrap.registerAdapters();
 
   // Ouvrir les boxes avec HiveSafe pour compatibilité avec l'ancien système
   await HiveSafe.openBox<Product>('local_products');
@@ -88,13 +97,18 @@ void main() async {
   // Gérer la dépendance circulaire
   productService = ProductService(
     dashboardRepository: DashboardRepositoryProvider.instance,
+    connectivityService: connectivityService,
+    sessionService: sessionService,
   );
   stockMovementEngine = StockMovementEngine(FirebaseFirestore.instance);
-  stockMovementEngine.setProductService(productService);
-  productService.setStockMovementEngine(stockMovementEngine);
 
   final ordersRepository = HiveRepositoryProvider.orders;
   final invoicesRepository = HiveRepositoryProvider.invoices;
+  final inventoryService = InventoryService(
+    firestore: FirebaseFirestore.instance,
+    inventoryRepo: HiveRepositoryProvider.inventory,
+    productsRepo: HiveRepositoryProvider.products,
+  );
   final orderService = OrderService(
     sessionService,
     connectivityService,
@@ -108,6 +122,7 @@ void main() async {
   final hybridSaleService = HybridSaleService(
     connectivityService,
     sessionService,
+    DashboardRepositoryProvider.instance,
   );
   final deliveryService = DeliveryService(sessionService, connectivityService);
   final pendingSalesRepository = HiveRepositoryProvider.pendingSales;
@@ -155,10 +170,10 @@ void main() async {
                 ..setDependencies(
                   connectivityService,
                   sessionService,
-                  orderService,
                   invoiceService,
                   stockMovementEngine,
                   productService,
+                  inventoryService,
                 ),
         ),
         Provider<OrderService>.value(value: orderService),

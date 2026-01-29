@@ -1,14 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'hive_repository.dart';
+import 'debts_repository.dart';
+import 'hive_safe_wrapper.dart';
 
 // IMPORTS DES MODÈLES
 import '../../features/sales/models/pending_sale.dart';
 import '../../features/inventory/models/product.dart';
+import '../../features/inventory/models/inventory_item.dart';
 import '../../features/orders/models/order_hive_model.dart';
 import '../../features/invoices/models/invoice_hive_model.dart';
+import '../../features/inventory/models/embedded_stock.dart';
+import '../../features/stores/models/store.dart';
 
 /// REPOSITORIES SPÉCIALISÉS - Couche de sécurité pour chaque type de données
-/// Chaque repository hérite de HiveRepository<T> pour sécurité maximale
+/// Chaque repository hérite de HiveRepository (typé) pour sécurité maximale
 
 /// Repository pour les ventes en attente (POS offline)
 class PendingSalesRepository extends HiveRepository<PendingSale> {
@@ -37,6 +42,34 @@ class PendingSalesRepository extends HiveRepository<PendingSale> {
   }
 }
 
+class InventoryRepository extends HiveRepository<InventoryItem> {
+  InventoryRepository() : super('inventory_items');
+
+  Future<InventoryItem?> getByProductStore({
+    required String productId,
+    required String storeId,
+  }) async {
+    final key = InventoryItem.makeId(productId: productId, storeId: storeId);
+    return get(key);
+  }
+
+  Future<List<InventoryItem>> getByStoreId(String storeId) async {
+    final all = await getAll();
+    return all.where((i) => i.storeId == storeId).toList();
+  }
+}
+
+/// Repository pour les magasins
+class StoresRepository extends HiveRepository<Store> {
+  StoresRepository() : super('stores');
+
+  /// Récupère seulement les magasins actifs
+  Future<List<Store>> getActiveStores() async {
+    final all = await getAll();
+    return all.where((s) => s.isActive).toList();
+  }
+}
+
 /// Repository pour les produits (inventaire)
 class ProductsRepository extends HiveRepository<Product> {
   ProductsRepository() : super('local_products');
@@ -45,32 +78,13 @@ class ProductsRepository extends HiveRepository<Product> {
   Future<List<Product>> getByStoreId(String storeId) async {
     final all = await getAll();
 
-    // 🔍 DEBUG: Afficher le contenu brut de la box avant filtrage
-    debugPrint('🔍 ProductsRepository: CONTENU BRUT DE LA BOX local_products:');
-    if (all.isEmpty) {
-      debugPrint('🔍 ProductsRepository: ❌ BOX VIDE - Aucun produit dans Hive');
-    } else {
-      debugPrint('🔍 ProductsRepository: ✅ ${all.length} produits dans Hive:');
-      for (var i = 0; i < all.length && i < 5; i++) { // Afficher max 5 premiers
-        final product = all[i];
-        debugPrint('🔍 ProductsRepository:   - ID: ${product.id}, Name: ${product.name}, StoreId: ${product.storeId}, Quantity: ${product.quantity}');
-      }
-      if (all.length > 5) {
-        debugPrint('🔍 ProductsRepository:   ... et ${all.length - 5} autres produits');
-      }
-    }
+    final normalizedStoreId = storeId.trim().toLowerCase();
 
     final filtered = all
-        .where((product) => product.storeId == storeId)
+        .where(
+          (product) => product.storeId.trim().toLowerCase() == normalizedStoreId,
+        )
         .toList();
-    debugPrint(
-      '🔍 ProductsRepository: ${all.length} produits totaux, ${filtered.length} pour storeId "$storeId"',
-    );
-    if (all.isNotEmpty && filtered.isEmpty) {
-      debugPrint(
-        '🔍 ProductsRepository: StoreIds disponibles: ${all.map((p) => p.storeId).toSet()}',
-      );
-    }
     return filtered;
   }
 
@@ -190,9 +204,74 @@ class InvoicesRepository extends HiveRepository<InvoiceHiveModel> {
   }
 }
 
+/// Repository pour le stock embarqué (chargements pour tournées)
+class EmbeddedStockRepository extends HiveRepository<EmbeddedStock> {
+  EmbeddedStockRepository() : super('embedded_stock');
+
+  /// Récupère le stock embarqué actif pour un utilisateur
+  Future<List<EmbeddedStock>> getActiveByUser(String userId) async {
+    final all = await getAll();
+    return all.where((stock) => stock.userId == userId && stock.isActive).toList();
+  }
+
+  /// Récupère tout le stock embarqué pour un utilisateur (actif et clôturé)
+  Future<List<EmbeddedStock>> getAllByUser(String userId) async {
+    final all = await getAll();
+    return all.where((stock) => stock.userId == userId).toList();
+  }
+
+  /// Vérifie si un produit est déjà chargé pour un utilisateur actif
+  Future<EmbeddedStock?> getActiveByProduct(String productId, String userId) async {
+    final activeStocks = await getActiveByUser(userId);
+    try {
+      return activeStocks.firstWhere((stock) => stock.productId == productId);
+    } catch (e) {
+      return null; // Produit pas trouvé
+    }
+  }
+
+  /// Calcule le stock embarqué total pour un utilisateur
+  Future<Map<String, dynamic>> getEmbeddedStockSummary(String userId) async {
+    final activeStocks = await getActiveByUser(userId);
+
+    int totalLoaded = 0;
+    int totalRemaining = 0;
+    int totalSold = 0;
+
+    for (final stock in activeStocks) {
+      totalLoaded += stock.loadedQty;
+      totalRemaining += stock.currentQty;
+      totalSold += stock.soldQty;
+    }
+
+    return {
+      'totalLoaded': totalLoaded,
+      'totalRemaining': totalRemaining,
+      'totalSold': totalSold,
+      'productCount': activeStocks.length,
+    };
+  }
+
+  /// Clôture une tournée (désactive tous les stocks d'un utilisateur)
+  Future<void> closeTour(String userId, {String? notes}) async {
+    final activeStocks = await getActiveByUser(userId);
+
+    for (final stock in activeStocks) {
+      final updatedStock = stock.copyWith(
+        isActive: false,
+        unloadedAt: DateTime.now(),
+        notes: notes,
+      );
+      await put(stock.id, updatedStock);
+    }
+
+    debugPrint('✅ [EMBEDDED] Tournée clôturée pour user $userId: ${activeStocks.length} produits');
+  }
+}
+
 /// Repository générique pour les données non typées (settings, session, etc.)
-class GenericRepository extends HiveRepository<Map<String, dynamic>> {
-  GenericRepository(String boxName) : super(boxName);
+class GenericRepository extends HiveRepository<dynamic> {
+  GenericRepository(super.boxName);
 
   /// Sauvegarde une valeur dans un sous-objet
   Future<bool> saveNested(
@@ -200,7 +279,8 @@ class GenericRepository extends HiveRepository<Map<String, dynamic>> {
     String childKey,
     dynamic value,
   ) async {
-    final parent = await get(parentKey) ?? <String, dynamic>{};
+    final parentRaw = await get(parentKey);
+    final parent = SafeCast.toMap(parentRaw) ?? <String, dynamic>{};
     final updated = Map<String, dynamic>.from(parent);
     updated[childKey] = value;
     return await put(parentKey, updated);
@@ -208,15 +288,21 @@ class GenericRepository extends HiveRepository<Map<String, dynamic>> {
 
   /// Récupère une valeur dans un sous-objet
   Future<dynamic> getNested(String parentKey, String childKey) async {
-    final parent = await get(parentKey);
+    final parentRaw = await get(parentKey);
+    final parent = SafeCast.toMap(parentRaw);
     return parent?[childKey];
   }
 
   /// Vérifie si une clé existe dans un sous-objet
   Future<bool> hasNested(String parentKey, String childKey) async {
-    final parent = await get(parentKey);
+    final parentRaw = await get(parentKey);
+    final parent = SafeCast.toMap(parentRaw);
     return parent?.containsKey(childKey) ?? false;
   }
+}
+
+class DynamicRepository extends HiveRepository<dynamic> {
+  DynamicRepository(super.boxName);
 }
 
 /// PROVIDERS POUR L'INJECTION DE DÉPENDANCES
@@ -225,27 +311,39 @@ class GenericRepository extends HiveRepository<Map<String, dynamic>> {
 class HiveRepositoryProvider {
   // Singleton instances pour éviter les ouvertures multiples
   static final PendingSalesRepository _pendingSales = PendingSalesRepository();
+  static final DebtsRepository _debts = DebtsRepository();
   static final ProductsRepository _products = ProductsRepository();
+  static final InventoryRepository _inventory = InventoryRepository();
   static final OrdersRepository _orders = OrdersRepository();
   static final InvoicesRepository _invoices = InvoicesRepository();
+  static final EmbeddedStockRepository _embeddedStock = EmbeddedStockRepository();
+  static final StoresRepository _stores = StoresRepository();
   static final GenericRepository _settings = GenericRepository('settings');
-  static final GenericRepository _session = GenericRepository('current_user');
+  static final DynamicRepository _session = DynamicRepository('current_user');
 
   // Getters pour accéder aux repositories
   static PendingSalesRepository get pendingSales => _pendingSales;
+  static DebtsRepository get debts => _debts;
   static ProductsRepository get products => _products;
+  static InventoryRepository get inventory => _inventory;
   static OrdersRepository get orders => _orders;
   static InvoicesRepository get invoices => _invoices;
+  static EmbeddedStockRepository get embeddedStock => _embeddedStock;
+  static StoresRepository get stores => _stores;
   static GenericRepository get settings => _settings;
-  static GenericRepository get session => _session;
+  static DynamicRepository get session => _session;
 
   /// Initialise TOUS les repositories de manière sécurisée
   static Future<bool> initializeAll() async {
     final results = await Future.wait([
       _pendingSales.initialize(),
+      _debts.initialize(),
       _products.initialize(),
+      _inventory.initialize(),
       _orders.initialize(),
       _invoices.initialize(),
+      _embeddedStock.initialize(),
+      _stores.initialize(),
       _settings.initialize(),
       _session.initialize(),
     ]);
@@ -258,9 +356,13 @@ class HiveRepositoryProvider {
   static Future<void> closeAll() async {
     await Future.wait([
       _pendingSales.close(),
+      _debts.close(),
       _products.close(),
+      _inventory.close(),
       _orders.close(),
       _invoices.close(),
+      _embeddedStock.close(),
+      _stores.close(),
       _settings.close(),
       _session.close(),
     ]);

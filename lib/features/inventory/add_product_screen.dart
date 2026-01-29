@@ -15,6 +15,7 @@ class AddProductScreen extends StatefulWidget {
 class _AddProductScreenState extends State<AddProductScreen> {
   final _formKey = GlobalKey<FormState>();
   late final ProductService _productService;
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -23,15 +24,46 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   String _name = '';
+  String _sku = '';
   String _category = 'Légumes'; // Valeur par défaut
   String _price = '';
+  String _costPrice = '';
   String _quantity = '';
   DateTime? _expirationDate;
 
-  final List<String> _categories = ['Légumes', 'Semences', 'Engrais'];
+  final List<String> _categories = ['Légumes', 'Semences', 'Engrais', 'Matériel'];
 
   @override
   Widget build(BuildContext context) {
+    final sessionService = context.read<SessionService>();
+    final canCreateProduct = sessionService.canCreateProduct;
+    final canViewMargins = sessionService.canViewMargins;
+
+    if (!canCreateProduct) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Ajouter un produit'),
+          backgroundColor: AppTheme.emeraldGreen,
+          foregroundColor: Colors.white,
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(AppTheme.spacingL),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.lock, color: Colors.red, size: 48),
+              const SizedBox(height: AppTheme.spacingM),
+              Text(
+                'Accès refusé: permission requise.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Ajouter un produit'),
@@ -57,8 +89,21 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 },
               ),
               const SizedBox(height: AppTheme.spacingM),
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'SKU (Référence)'),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Veuillez entrer un SKU';
+                  }
+                  return null;
+                },
+                onSaved: (value) {
+                  _sku = value!.trim();
+                },
+              ),
+              const SizedBox(height: AppTheme.spacingM),
               DropdownButtonFormField<String>(
-                value: _category,
+                initialValue: _category,
                 decoration: const InputDecoration(labelText: 'Catégorie'),
                 items: _categories.map((category) {
                   return DropdownMenuItem(
@@ -95,6 +140,26 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   _price = value!;
                 },
               ),
+              if (canViewMargins) ...[
+                const SizedBox(height: AppTheme.spacingM),
+                TextFormField(
+                  decoration: const InputDecoration(labelText: 'Prix d\'achat (CFA)'),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Veuillez entrer un prix d\'achat';
+                    }
+                    final parsed = double.tryParse(value);
+                    if (parsed == null || parsed < 0) {
+                      return 'Veuillez entrer un nombre valide (>= 0)';
+                    }
+                    return null;
+                  },
+                  onSaved: (value) {
+                    _costPrice = value!;
+                  },
+                ),
+              ],
               const SizedBox(height: AppTheme.spacingM),
               TextFormField(
                 decoration: const InputDecoration(
@@ -143,9 +208,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
               ),
               const SizedBox(height: AppTheme.spacingL),
               ElevatedButton(
-                onPressed: _submitForm,
+                onPressed: _isLoading ? null : _submitForm,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.goldenAccent,
+                  backgroundColor: _isLoading ? Colors.grey : AppTheme.goldenAccent,
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(
                     vertical: AppTheme.spacingM,
@@ -154,7 +219,23 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     borderRadius: AppTheme.mediumRadius,
                   ),
                 ),
-                child: const Text('Enregistrer le produit'),
+                child: _isLoading
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.black),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Text('Enregistrement...'),
+                        ],
+                      )
+                    : const Text('Enregistrer le produit'),
               ),
             ],
           ),
@@ -165,6 +246,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
   Future<void> _submitForm() async {
     final storeId = context.read<SessionService>().currentUserStoreId;
+    final canViewMargins = context.read<SessionService>().canViewMargins;
 
     if (storeId == null) {
       if (mounted) {
@@ -182,11 +264,15 @@ class _AddProductScreenState extends State<AddProductScreen> {
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
 
+      setState(() => _isLoading = true);
+
       try {
         await _productService.addProduct(
           name: _name,
+          sku: _sku,
           category: _category,
           price: double.parse(_price), // Conversion en double
+          costPrice: canViewMargins ? double.parse(_costPrice) : 0.0,
           quantity: int.parse(_quantity), // Conversion en int
           storeId: storeId,
           expirationDate: _expirationDate,
@@ -205,6 +291,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Erreur lors de l\'ajout du produit: $e')),
           );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isLoading = false);
         }
       }
     }

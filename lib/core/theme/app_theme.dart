@@ -6,6 +6,7 @@ class AppTheme {
   static const Color richPurple = Color(0xFF6A1B9A);
   static const Color goldenAccent = Color(0xFFFFC107);
   static const Color lightGray = Color(0xFFFAFAFA);
+  static const Color appBackground = Color(0xFFF6F2E8);
 
   // Couleurs secondaires
   static const Color emeraldGreenLight = Color(0xFF4CAF50);
@@ -23,18 +24,26 @@ class AppTheme {
       secondary: richPurple,
       tertiary: goldenAccent,
       surface: Colors.white,
-      background: lightGray,
       onPrimary: Colors.white,
       onSecondary: Colors.white,
       onSurface: Colors.black87,
-      onBackground: Colors.black87,
     ),
+    scaffoldBackgroundColor: appBackground,
+    canvasColor: appBackground,
     textTheme: textTheme,
     appBarTheme: const AppBarTheme(
       backgroundColor: emeraldGreen,
       foregroundColor: Colors.white,
       elevation: 0,
       centerTitle: true,
+    ),
+    cardTheme: const CardThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
@@ -66,7 +75,7 @@ class AppTheme {
         borderSide: const BorderSide(color: emeraldGreen, width: 2),
       ),
       filled: true,
-      fillColor: Colors.grey.shade50,
+      fillColor: Colors.white,
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: goldenAccent,
@@ -81,14 +90,14 @@ class AppTheme {
 
   // Styles personnalisés
   static BoxDecoration get glassDecoration => BoxDecoration(
-    color: Colors.white.withOpacity(0.9),
+    color: Colors.white.withValues(alpha: 0.9),
     borderRadius: BorderRadius.circular(16),
     border: Border.all(
-      color: Colors.white.withOpacity(0.2),
+      color: Colors.white.withValues(alpha: 0.2),
     ),
     boxShadow: [
       BoxShadow(
-        color: Colors.black.withOpacity(0.1),
+        color: Colors.black.withValues(alpha: 0.1),
         blurRadius: 10,
         offset: const Offset(0, 4),
       ),
@@ -96,14 +105,14 @@ class AppTheme {
   );
 
   static BoxDecoration get glassDecorationLight => BoxDecoration(
-    color: Colors.white.withOpacity(0.7),
+    color: Colors.white.withValues(alpha: 0.7),
     borderRadius: BorderRadius.circular(16),
     border: Border.all(
-      color: Colors.white.withOpacity(0.3),
+      color: Colors.white.withValues(alpha: 0.3),
     ),
     boxShadow: [
       BoxShadow(
-        color: Colors.black.withOpacity(0.05),
+        color: Colors.black.withValues(alpha: 0.05),
         blurRadius: 8,
         offset: const Offset(0, 2),
       ),

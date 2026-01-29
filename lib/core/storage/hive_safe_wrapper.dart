@@ -12,22 +12,32 @@ import 'package:flutter/foundation.dart';
 /// ✅ Logs détaillés pour diagnostiquer les problèmes
 /// ✅ Compatibilité totale avec le code existant
 ///
-/// USAGE : Remplacer Hive.box<T>() par HiveSafe.box<T>()
+/// USAGE : Remplacer Hive.box() par HiveSafe.box()
 class HiveSafe {
   static final Map<String, Box> _openBoxes = {};
+
+  static const bool _verboseLogs = false;
 
   /// Ouvre une box de manière sécurisée (une seule fois)
   static Future<Box<T>> openBox<T>(String name) async {
     if (_openBoxes.containsKey(name)) {
-      debugPrint('🔄 HiveSafe: Box $name déjà ouverte, réutilisation');
+      if (_verboseLogs) {
+        debugPrint('🔄 HiveSafe: Box $name déjà ouverte, réutilisation');
+      }
       return _openBoxes[name] as Box<T>;
     }
 
     try {
-      debugPrint('🔓 HiveSafe: Ouverture sécurisée de $name');
+      if (_verboseLogs) {
+        debugPrint('🔓 HiveSafe: Ouverture sécurisée de $name');
+      }
       final box = await Hive.openBox<T>(name);
       _openBoxes[name] = box;
-      debugPrint('✅ HiveSafe: Box $name ouverte avec succès');
+      if (_verboseLogs) {
+        debugPrint(
+          '✅ HiveSafe: Box $name ouverte avec succès - ${box.length} éléments',
+        );
+      }
       return box;
     } catch (e) {
       debugPrint('❌ HiveSafe: Erreur ouverture box $name: $e');
@@ -38,9 +48,14 @@ class HiveSafe {
   /// Récupère une box déjà ouverte de manière sécurisée
   static Box<T>? box<T>(String name) {
     if (_openBoxes.containsKey(name)) {
+      if (_verboseLogs) {
+        debugPrint('✅ HiveSafe: Récupération de la box $name depuis le cache');
+      }
       return _openBoxes[name] as Box<T>;
     }
-    debugPrint('⚠️ HiveSafe: Box $name pas encore ouverte');
+    if (_verboseLogs) {
+      debugPrint('⚠️ HiveSafe: Box $name pas encore ouverte');
+    }
     return null;
   }
 
@@ -49,7 +64,9 @@ class HiveSafe {
     for (final entry in _openBoxes.entries) {
       try {
         await entry.value.close();
-        debugPrint('🔒 HiveSafe: Box ${entry.key} fermée');
+        if (_verboseLogs) {
+          debugPrint('🔒 HiveSafe: Box ${entry.key} fermée');
+        }
       } catch (e) {
         debugPrint('⚠️ HiveSafe: Erreur fermeture ${entry.key}: $e');
       }
@@ -58,14 +75,14 @@ class HiveSafe {
   }
 }
 
-/// EXTENSIONS SÉCURISÉES POUR BOX<T>
+/// EXTENSIONS SÉCURISÉES POUR Box typée
 extension HiveSafeBox<T> on Box<T> {
   /// Itération SÉCURISÉE - Utilise toujours .toList()
   List<T> get valuesSafe {
     try {
       return values.toList(); // ✅ CRITIQUE : .toList() anti-crash Windows
     } catch (e) {
-      debugPrint('❌ HiveSafe: Erreur valuesSafe sur ${this.name}: $e');
+      debugPrint('❌ HiveSafe: Erreur valuesSafe sur $name: $e');
       return [];
     }
   }
@@ -73,9 +90,31 @@ extension HiveSafeBox<T> on Box<T> {
   /// Get sécurisé avec gestion d'erreur
   T? getSafe(dynamic key) {
     try {
-      return get(key);
+      final result = get(key);
+      if (HiveSafe._verboseLogs) {
+        debugPrint(
+          '🔍 HiveSafe: getSafe appelé pour clé $key dans $name, résultat: ${result?.runtimeType}',
+        );
+      }
+      return result;
     } catch (e) {
-      debugPrint('❌ HiveSafe: Erreur getSafe $key dans ${this.name}: $e');
+      debugPrint('❌ HiveSafe: Erreur getSafe $key dans $name: $e');
+      return null;
+    }
+  }
+
+  /// Get sécurisé pour les Maps avec conversion vers Map String-dynamic
+  Map<String, dynamic>? getSafeMap(dynamic key) {
+    try {
+      final rawData = get(key);
+      if (rawData == null) return null;
+      if (rawData is Map) {
+        // Reconstruit manuellement le Map pour forcer le type String-dynamic
+        return rawData.map((k, v) => MapEntry(k.toString(), v));
+      }
+      return null;
+    } catch (e) {
+      debugPrint('❌ Erreur fatale Hive : $e');
       return null;
     }
   }
@@ -86,7 +125,7 @@ extension HiveSafeBox<T> on Box<T> {
       await put(key, value);
       return true;
     } catch (e) {
-      debugPrint('❌ HiveSafe: Erreur putSafe $key dans ${this.name}: $e');
+      debugPrint('❌ HiveSafe: Erreur putSafe $key dans $name: $e');
       return false;
     }
   }
@@ -97,7 +136,7 @@ extension HiveSafeBox<T> on Box<T> {
       await delete(key);
       return true;
     } catch (e) {
-      debugPrint('❌ HiveSafe: Erreur deleteSafe $key dans ${this.name}: $e');
+      debugPrint('❌ HiveSafe: Erreur deleteSafe $key dans $name: $e');
       return false;
     }
   }
@@ -105,7 +144,7 @@ extension HiveSafeBox<T> on Box<T> {
 
 /// CASTERS SÉCURISÉS POUR LES DONNÉES FIRESTORE ET HIVE
 class SafeCast {
-  /// Cast sécurisé en Map<String, dynamic>
+  /// Cast sécurisé en Map String-dynamic
   static Map<String, dynamic>? toMap(dynamic value) {
     if (value == null) return null;
     if (value is Map<String, dynamic>) return value;
@@ -125,7 +164,7 @@ class SafeCast {
     return null;
   }
 
-  /// Cast sécurisé en List<T>
+  /// Cast sécurisé en List typée
   static List<T>? toList<T>(dynamic value) {
     if (value == null) return null;
     if (value is List<T>) return value;

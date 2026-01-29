@@ -13,6 +13,10 @@ import 'features/sales/models/pending_sale.dart';
 import 'features/inventory/models/product.dart';
 import 'features/orders/models/order_hive_model.dart';
 import 'features/invoices/models/invoice_hive_model.dart';
+import 'features/sales/hive/sales_hive_bootstrap.dart';
+import 'features/inventory/hive/inventory_hive_bootstrap.dart';
+import 'features/orders/hive/orders_hive_bootstrap.dart';
+import 'features/invoices/hive/invoices_hive_bootstrap.dart';
 import 'app.dart';
 
 void main() async {
@@ -34,6 +38,10 @@ void main() async {
 
   // Enregistrement des adapters
   HiveAdapters.register();
+  SalesHiveBootstrap.registerAdapters();
+  InventoryHiveBootstrap.registerAdapters();
+  OrdersHiveBootstrap.registerAdapters();
+  InvoicesHiveBootstrap.registerAdapters();
 
   // OUVERTURE DES BOXES : On les garde ouvertes tout le temps
   await Hive.openBox<Product>('local_products');

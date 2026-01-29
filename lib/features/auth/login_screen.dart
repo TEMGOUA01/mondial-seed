@@ -4,8 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/session_service.dart';
+import '../inventory/services/product_service.dart';
+import '../sales/services/hybrid_sale_service.dart';
 import '../../core/widgets/sync_status_indicator.dart';
-import 'auth_gate.dart';
+import '../../app/routes/app_routes.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -33,14 +35,22 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final authService = context.read<AuthService>();
+    final sessionService = context.read<SessionService>();
+    final productService = context.read<ProductService>();
+    final hybridSaleService = context.read<HybridSaleService>();
+
     setState(() {
       _isLoading = true;
       _isOfflineMode = false;
     });
 
     try {
-      final authService = context.read<AuthService>();
-      final sessionService = context.read<SessionService>();
+      debugPrint(
+        '🔐 LoginScreen: tentative login email=${_emailController.text.trim()}',
+      );
 
       // Tenter l'authentification Firebase (mode online)
       final userCredential = await authService.signInWithEmailAndPassword(
@@ -51,22 +61,43 @@ class _LoginScreenState extends State<LoginScreen> {
       if (userCredential.user != null && mounted) {
         final uid = userCredential.user!.uid;
 
+        debugPrint('✅ LoginScreen: signIn OK uid=$uid');
+
         // Récupérer les données utilisateur depuis Firestore
         final userData = await authService.getUserData(uid);
 
         if (userData != null) {
+          debugPrint(
+            '✅ LoginScreen: userData OK storeId=${userData['storeId']} role=${userData['role']}',
+          );
+
           // Sauvegarder UNIQUEMENT la Map dans Hive (pas d'objet Dart)
           await sessionService.saveUserSession(userData);
 
-          // Rediriger vers le dashboard
+          final sid = sessionService.currentUserStoreId;
+          if (sid != null && sid.trim().isNotEmpty) {
+            try {
+              await productService.updateDashboardMetrics(sid);
+              await hybridSaleService.refreshTodaySalesOnce();
+            } catch (e) {
+              debugPrint('⚠️ LoginScreen: bootstrap dashboard échoué: $e');
+            }
+          }
+
+          debugPrint('💾 LoginScreen: session enregistrée (storeId=${sessionService.currentUserStoreId})');
+
+          // L'UI bascule automatiquement via AuthGate (réactif).
+          // Si l'écran Login a été ouvert via la route /login, on revient sur '/'
+          // pour normaliser la stack.
           if (mounted) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (context) => const AuthGate()),
+            navigator.pushNamedAndRemoveUntil(
+              AppRoutes.authGate,
+              (route) => false,
             );
           }
         } else {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            messenger.showSnackBar(
               const SnackBar(content: Text('Profil utilisateur non trouvé.')),
             );
           }
@@ -75,6 +106,11 @@ class _LoginScreenState extends State<LoginScreen> {
     } on FirebaseAuthException catch (e) {
       // Gestion des erreurs Firebase
       String errorMessage;
+
+      debugPrint(
+        '❌ LoginScreen: FirebaseAuthException code=${e.code} message=${e.message}',
+      );
+
       switch (e.code) {
         case 'user-not-found':
           errorMessage = 'Aucun utilisateur trouvé pour cet email.';
@@ -82,9 +118,13 @@ class _LoginScreenState extends State<LoginScreen> {
         case 'wrong-password':
           errorMessage = 'Mot de passe incorrect.';
           break;
+        case 'invalid-email':
+        case 'invalid-credential':
+        case 'user-disabled':
+          errorMessage = 'Identifiants invalides ou accès désactivé.';
+          break;
         case 'network-request-failed':
           // MODE OFFLINE : Vérifier si session existe dans Hive
-          final sessionService = context.read<SessionService>();
           if (sessionService.hasSession()) {
             setState(() {
               _isOfflineMode = true;
@@ -92,8 +132,9 @@ class _LoginScreenState extends State<LoginScreen> {
             // Attendre un peu pour montrer le message offline
             await Future.delayed(const Duration(seconds: 1));
             if (mounted) {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (context) => const AuthGate()),
+              navigator.pushNamedAndRemoveUntil(
+                AppRoutes.authGate,
+                (route) => false,
               );
             }
             return;
@@ -106,15 +147,28 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text(errorMessage)),
         );
       }
-    } catch (e) {
+    } on FirebaseException catch (e) {
+      // Erreurs Firestore (ex: permission-denied)
+      debugPrint(
+        '❌ LoginScreen: FirebaseException code=${e.code} message=${e.message}',
+      );
+
+      final isPermissionDenied = e.code == 'permission-denied';
+      final msg = isPermissionDenied
+          ? 'Accès refusé (permissions Firestore). Vérifiez les règles et le storeId.'
+          : 'Erreur Firebase: ${e.code}';
+
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur inattendue: $e')),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      debugPrint('❌ LoginScreen: erreur inattendue: $e');
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('Erreur inattendue: $e')));
       }
     } finally {
       if (mounted) {
@@ -141,7 +195,7 @@ class _LoginScreenState extends State<LoginScreen> {
             end: Alignment.bottomCenter,
             colors: [
               AppTheme.emeraldGreen,
-              AppTheme.emeraldGreen.withOpacity(0.8),
+              AppTheme.emeraldGreen.withValues(alpha: 0.8),
             ],
           ),
         ),
@@ -250,7 +304,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             padding: const EdgeInsets.all(AppTheme.spacingS),
                             margin: const EdgeInsets.only(bottom: AppTheme.spacingM),
                             decoration: BoxDecoration(
-                              color: Colors.orange.withOpacity(0.1),
+                              color: Colors.orange.withValues(alpha: 0.1),
                               border: Border.all(color: Colors.orange),
                               borderRadius: AppTheme.mediumRadius,
                             ),

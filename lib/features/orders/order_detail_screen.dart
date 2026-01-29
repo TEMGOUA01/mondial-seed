@@ -100,7 +100,7 @@ class OrderDetailScreen extends StatelessWidget {
               borderRadius: AppTheme.mediumRadius,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
+                  color: Colors.black.withValues(alpha: 0.1),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -112,7 +112,7 @@ class OrderDetailScreen extends StatelessWidget {
                   width: 60,
                   height: 60,
                   decoration: BoxDecoration(
-                    color: _getOrderColor(order.type).withOpacity(0.1),
+                    color: _getOrderColor(order.type).withValues(alpha: 0.1),
                     borderRadius: AppTheme.mediumRadius,
                   ),
                   child: Icon(
@@ -188,7 +188,7 @@ class OrderDetailScreen extends StatelessWidget {
               borderRadius: AppTheme.mediumRadius,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
+                  color: Colors.black.withValues(alpha: 0.1),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -232,7 +232,7 @@ class OrderDetailScreen extends StatelessWidget {
               borderRadius: AppTheme.mediumRadius,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
+                  color: Colors.black.withValues(alpha: 0.1),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -371,7 +371,7 @@ class OrderDetailScreen extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppTheme.emeraldGreen.withOpacity(0.1),
+              color: AppTheme.emeraldGreen.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(

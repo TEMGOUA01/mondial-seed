@@ -74,7 +74,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen>
         ),
       ),
       body: Container(
-        color: Colors.grey[50],
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: Consumer<DeliveryService>(
           builder: (context, deliveryService, child) {
             return TabBarView(
@@ -99,8 +99,8 @@ class _DeliveriesScreenState extends State<DeliveriesScreen>
         heroTag: 'fab_deliveries',
         onPressed: () => _showCreateDeliveryDialog(context),
         backgroundColor: AppTheme.emeraldGreen,
-        child: const Icon(Icons.add),
         tooltip: 'Nouvelle livraison',
+        child: const Icon(Icons.add),
       ),
     );
   }
@@ -172,7 +172,7 @@ class _DeliveriesScreenState extends State<DeliveriesScreen>
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
+                      color: statusColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: statusColor),
                     ),

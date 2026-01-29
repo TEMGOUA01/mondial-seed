@@ -1,5 +1,5 @@
-/// Point d'entrée principal du domaine
-/// Exporte tous les UseCases et interfaces
+// Point d'entrée principal du domaine
+// Exporte tous les UseCases et interfaces
 
 export 'usecases/usecases.dart';
 export 'interfaces/interfaces.dart';

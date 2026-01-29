@@ -1,6 +1,7 @@
 // Énumération des rôles utilisateur dans l'entreprise
 enum UserRole {
   boss('Boss', 'Directeur/Propriétaire'),
+  manager('Manager', 'Manager de magasin'),
   commercial('Commercial', 'Commercial/Vendeur'),
   secretary('Secrétaire', 'Secrétaire/Accueil'),
   accountant('Comptable', 'Comptable/Finance'),

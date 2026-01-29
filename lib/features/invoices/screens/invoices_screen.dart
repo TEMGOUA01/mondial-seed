@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../../sales/services/pos_service.dart';
 import '../../../core/services/session_service.dart';
 import '../services/invoice_service.dart';
 import '../models/invoice_model.dart';
@@ -31,22 +30,29 @@ class _InvoicesScreenState extends State<InvoicesScreen>
   }
 
   Future<void> _autoSyncInvoices() async {
+    debugPrint('🚀 [SCREEN] _autoSyncInvoices() appelé');
+
     final invoiceService = context.read<InvoiceService>();
     final sessionService = context.read<SessionService>();
     final storeId = sessionService.currentUserStoreId;
 
+    debugPrint('🔍 [SCREEN] StoreId récupéré: $storeId');
+
     if (storeId != null && storeId.isNotEmpty) {
-      debugPrint(
-        '🔄 InvoicesScreen: Synchronisation automatique au démarrage pour store: $storeId',
-      );
+      debugPrint('🔄 [SCREEN] Synchronisation automatique au démarrage pour store: $storeId');
+
       try {
+        debugPrint('⏳ [SCREEN] Début syncAllInvoicesFromFirestore...');
         // Synchroniser TOUTES les factures depuis Firestore vers Hive
         await invoiceService.syncAllInvoicesFromFirestore();
-        debugPrint('✅ InvoicesScreen: Synchronisation automatique terminée');
+        debugPrint('✅ [SCREEN] Synchronisation automatique terminée avec succès');
       } catch (e) {
-        debugPrint('⚠️ InvoicesScreen: Erreur synchronisation automatique: $e');
+        debugPrint('⚠️ [SCREEN] Erreur synchronisation automatique: $e');
+        debugPrint('🔍 [SCREEN] Stack trace sync: ${StackTrace.current}');
         // Ne pas afficher d'erreur à l'utilisateur, continuer avec les données locales
       }
+    } else {
+      debugPrint('⚠️ [SCREEN] StoreId null ou vide, pas de synchronisation');
     }
   }
 
@@ -65,6 +71,19 @@ class _InvoicesScreenState extends State<InvoicesScreen>
             title: const Text('Factures'),
             backgroundColor: Theme.of(context).primaryColor,
             elevation: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                onPressed: () async {
+                  debugPrint('🔄 [SCREEN] Bouton refresh appuyé - resynchronisation manuelle');
+                  // Resynchroniser manuellement les factures
+                  await _autoSyncInvoices();
+                  // Forcer le refresh du StreamBuilder
+                  setState(() {});
+                },
+                tooltip: 'Actualiser',
+              ),
+            ],
             bottom: TabBar(
               controller: _tabController,
               tabs: const [
@@ -74,29 +93,40 @@ class _InvoicesScreenState extends State<InvoicesScreen>
             ),
           ),
           body: Container(
-            color: Colors.grey[50],
+            color: Theme.of(context).scaffoldBackgroundColor,
             child: TabBarView(
               controller: _tabController,
               children: [
                 // Onglet "Toutes les factures"
                 StreamBuilder<List<InvoiceModel>>(
                   stream: invoiceService.getInvoices(),
+                  initialData: [], // Évite l'état vide temporaire
                   builder: (context, snapshot) {
+                    debugPrint('🔄 [SCREEN] StreamBuilder "Toutes" - State: ${snapshot.connectionState}');
+
                     if (snapshot.hasError) {
+                      debugPrint('❌ [SCREEN] Erreur dans stream "Toutes": ${snapshot.error}');
                       return _buildErrorState(snapshot.error.toString());
                     }
 
                     if (snapshot.connectionState == ConnectionState.waiting) {
+                      debugPrint('⏳ [SCREEN] En attente de données "Toutes"...');
                       return _buildLoadingState();
                     }
 
                     final invoices = snapshot.data ?? [];
+                    debugPrint('📋 [SCREEN] ${invoices.length} factures reçues dans "Toutes"');
 
-                    debugPrint(
-                      '📋 InvoicesScreen: ${invoices.length} factures chargées depuis Hive',
-                    );
+                    if (invoices.isNotEmpty) {
+                      debugPrint('📋 [SCREEN] Échantillon des factures reçues:');
+                      for (var i = 0; i < invoices.length && i < 3; i++) {
+                        final inv = invoices[i];
+                        debugPrint('   - ID: ${inv.id}, Status: ${inv.status}, Total: ${inv.totalAmount}');
+                      }
+                    }
 
                     if (invoices.isEmpty) {
+                      debugPrint('⚠️ [SCREEN] Aucune facture à afficher dans "Toutes"');
                       return _buildEmptyState();
                     }
 
@@ -107,18 +137,33 @@ class _InvoicesScreenState extends State<InvoicesScreen>
                 // Onglet "Factures en attente"
                 StreamBuilder<List<InvoiceModel>>(
                   stream: invoiceService.getPendingInvoices(),
+                  initialData: [], // Évite l'état vide temporaire
                   builder: (context, snapshot) {
+                    debugPrint('🔄 [SCREEN] StreamBuilder "En attente" - State: ${snapshot.connectionState}');
+
                     if (snapshot.hasError) {
+                      debugPrint('❌ [SCREEN] Erreur dans stream "En attente": ${snapshot.error}');
                       return _buildErrorState(snapshot.error.toString());
                     }
 
                     if (snapshot.connectionState == ConnectionState.waiting) {
+                      debugPrint('⏳ [SCREEN] En attente de données "En attente"...');
                       return _buildLoadingState();
                     }
 
                     final pendingInvoices = snapshot.data ?? [];
+                    debugPrint('📋 [SCREEN] ${pendingInvoices.length} factures reçues dans "En attente"');
+
+                    if (pendingInvoices.isNotEmpty) {
+                      debugPrint('📋 [SCREEN] Échantillon des factures pending reçues:');
+                      for (var i = 0; i < pendingInvoices.length && i < 3; i++) {
+                        final inv = pendingInvoices[i];
+                        debugPrint('   - ID: ${inv.id}, Status: ${inv.status}, Total: ${inv.totalAmount}');
+                      }
+                    }
 
                     if (pendingInvoices.isEmpty) {
+                      debugPrint('⚠️ [SCREEN] Aucune facture en attente à afficher');
                       return _buildEmptyPendingState();
                     }
 
@@ -216,7 +261,7 @@ class _InvoicesScreenState extends State<InvoicesScreen>
             leading: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
+                color: Colors.orange.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.hourglass_bottom, color: Colors.orange),
@@ -229,7 +274,8 @@ class _InvoicesScreenState extends State<InvoicesScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${NumberFormat.currency(locale: 'fr_FR', symbol: 'CFA').format(invoice.totalAmount)}',
+                  NumberFormat.currency(locale: 'fr_FR', symbol: 'CFA')
+                      .format(invoice.totalAmount),
                   style: const TextStyle(
                     fontWeight: FontWeight.w500,
                     color: Colors.green,
@@ -269,6 +315,12 @@ class _InvoicesScreenState extends State<InvoicesScreen>
     final paymentMethods = ['Cash', 'Carte Bancaire', 'Mobile Money'];
     String selectedPaymentMethod = paymentMethods[0];
 
+    final messenger = ScaffoldMessenger.of(context);
+    final invoiceService = Provider.of<InvoiceService>(
+      context,
+      listen: false,
+    );
+
     final result = await showDialog<String>(
       context: context,
       builder: (BuildContext context) {
@@ -282,7 +334,7 @@ class _InvoicesScreenState extends State<InvoicesScreen>
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: selectedPaymentMethod,
+                initialValue: selectedPaymentMethod,
                 decoration: const InputDecoration(
                   labelText: 'Méthode de paiement',
                   border: OutlineInputBorder(),
@@ -313,13 +365,12 @@ class _InvoicesScreenState extends State<InvoicesScreen>
       },
     );
 
-    if (result != null && mounted) {
+    if (!mounted || result == null) {
+      return;
+    }
+
+    if (mounted) {
       try {
-        // Utiliser InvoiceService pour reprendre la facture
-        final invoiceService = Provider.of<InvoiceService>(
-          context,
-          listen: false,
-        );
         await invoiceService.resumePendingInvoice(
           invoiceId: invoice.id,
           paymentMethod: result,
@@ -327,7 +378,7 @@ class _InvoicesScreenState extends State<InvoicesScreen>
         final success = true;
 
         if (success && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             const SnackBar(
               content: Text('Facture payée avec succès !'),
               backgroundColor: Colors.green,
@@ -336,7 +387,7 @@ class _InvoicesScreenState extends State<InvoicesScreen>
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             SnackBar(
               content: Text('Erreur lors du paiement: $e'),
               backgroundColor: Colors.red,
@@ -383,6 +434,7 @@ class _InvoicesScreenState extends State<InvoicesScreen>
                   title: const Text('Annuler'),
                   onTap: () async {
                     Navigator.of(context).pop();
+                    final messenger = ScaffoldMessenger.of(context);
                     try {
                       final invoiceService = Provider.of<InvoiceService>(
                         context,
@@ -390,7 +442,7 @@ class _InvoicesScreenState extends State<InvoicesScreen>
                       );
                       await invoiceService.cancelPendingInvoice(invoice.id);
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           const SnackBar(
                             content: Text('Facture annulée'),
                             backgroundColor: Colors.orange,
@@ -399,7 +451,7 @@ class _InvoicesScreenState extends State<InvoicesScreen>
                       }
                     } catch (e) {
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           SnackBar(
                             content: Text('Erreur lors de l\'annulation: $e'),
                             backgroundColor: Colors.red,
@@ -561,10 +613,10 @@ class _InvoicesScreenState extends State<InvoicesScreen>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.1),
+                        color: Colors.orange.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: Colors.orange.withOpacity(0.3),
+                          color: Colors.orange.withValues(alpha: 0.3),
                           width: 1,
                         ),
                       ),
